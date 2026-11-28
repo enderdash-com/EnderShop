@@ -106,7 +106,7 @@ export function App() {
   const checkoutMutation = useMutation({
     mutationFn: (productId: string) => startCheckout({ data: { productId } }),
     onSuccess: ({ url }) => {
-      window.location.assign(url)
+      globalThis.location.assign(url)
     },
     onError: (error) => {
       toast.error(
@@ -120,7 +120,7 @@ export function App() {
   const portalMutation = useMutation({
     mutationFn: () => openBillingPortal({}),
     onSuccess: ({ url }) => {
-      window.location.assign(url)
+      globalThis.location.assign(url)
     },
     onError: (error) => {
       toast.error(
@@ -136,7 +136,7 @@ export function App() {
   const currentTier = shopState?.rankState.currentTier ?? null
   const activeUltra = shopState?.rankState.activeUltra ?? null
   const eligibleIds = useMemo(
-    () => new Set(shopState?.eligibleProductIds ?? []),
+    () => new Set(shopState?.eligibleProductIds),
     [shopState?.eligibleProductIds]
   )
 

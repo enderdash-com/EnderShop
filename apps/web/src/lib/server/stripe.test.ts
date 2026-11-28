@@ -146,13 +146,14 @@ test("cancellation after event claim waits for submitted fulfillment and retains
   const event = await checkoutEvent()
   const controller = new AbortController()
   let settled = false
-  const result = Effect.runPromiseExit(
-    processStripeEvent(event).pipe(Effect.provide(fixture.layer())),
-    { signal: controller.signal }
-  ).then((exit) => {
+  const result = (async () => {
+    const exit = await Effect.runPromiseExit(
+      processStripeEvent(event).pipe(Effect.provide(fixture.layer())),
+      { signal: controller.signal }
+    )
     settled = true
     return exit
-  })
+  })()
   try {
     await started
     controller.abort()

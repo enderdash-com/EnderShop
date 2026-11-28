@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers"
 
+export { env } from "cloudflare:workers"
+
 function readEnv(name: string) {
   const value: unknown = Reflect.get(env, name)
   return typeof value === "string" ? value.trim() : value
@@ -29,5 +31,3 @@ export function getD1Database() {
 
   return database
 }
-
-export { env }

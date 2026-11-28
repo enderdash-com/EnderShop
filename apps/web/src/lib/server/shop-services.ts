@@ -9,7 +9,7 @@ export class ShopConfigurationError extends Schema.TaggedError<
   binding: Schema.String,
   cause: Schema.Unknown,
 }) {
-  override get message() {
+  public override get message() {
     return `Missing required Worker binding: ${this.binding}`
   }
 }
@@ -21,7 +21,7 @@ export class ShopStoreError extends Schema.TaggedError<
   operation: Schema.String,
   cause: Schema.Unknown,
 }) {
-  override get message() {
+  public override get message() {
     return "Shop storage is unavailable. Try again shortly."
   }
 }

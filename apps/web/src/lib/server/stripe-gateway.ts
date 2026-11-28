@@ -16,7 +16,7 @@ export class StripeOperationError extends Schema.TaggedError<
   operation: Schema.String,
   cause: Schema.Unknown,
 }) {
-  override get message() {
+  public override get message() {
     return "Stripe could not complete the request. Try again shortly."
   }
 }
@@ -26,7 +26,7 @@ export class WebhookSignatureError extends Schema.TaggedError<
 >()("WebhookSignatureError", {
   cause: Schema.Unknown,
 }) {
-  override get message() {
+  public override get message() {
     return this.cause instanceof Error
       ? this.cause.message
       : "Invalid webhook signature"

@@ -37,7 +37,7 @@ export class ShopSessionError extends Schema.TaggedError<
 >()("ShopSessionError", {
   cause: Schema.Unknown,
 }) {
-  override get message() {
+  public override get message() {
     return "Could not load your session. Try again shortly."
   }
 }

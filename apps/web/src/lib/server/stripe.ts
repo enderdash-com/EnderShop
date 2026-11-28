@@ -247,7 +247,7 @@ export class SubscriptionRevocationError extends Schema.TaggedError<
   group: Schema.String,
   cause: Schema.Unknown,
 }) {
-  override get message() {
+  public override get message() {
     return `Cancelled Stripe subscription ${this.subscriptionId} but failed to remove ultra group ${this.group}.`
   }
 }
@@ -260,7 +260,7 @@ export class WebhookProcessingError extends Schema.TaggedError<
   cause: Schema.Cause(Schema.Unknown, Schema.Unknown),
   releaseFailure: Schema.optionalKey(Schema.Unknown),
 }) {
-  override get message() {
+  public override get message() {
     return "Webhook processing failed."
   }
 }
