@@ -323,13 +323,14 @@ test("interruption waits for response-body cleanup", async () => {
   )
   const controller = new AbortController()
   let settled = false
-  const result = Effect.runPromiseExit(
-    gateway.resolve("Player").pipe(Effect.provide(settings)),
-    { signal: controller.signal }
-  ).then((exit) => {
+  const result = (async () => {
+    const exit = await Effect.runPromiseExit(
+      gateway.resolve("Player").pipe(Effect.provide(settings)),
+      { signal: controller.signal }
+    )
     settled = true
     return exit
-  })
+  })()
   await started
   controller.abort()
   await cancelling

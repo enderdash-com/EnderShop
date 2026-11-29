@@ -20,7 +20,7 @@ export class FulfillmentError extends Schema.TaggedError<
   completedCommands: Schema.Finite,
   cause: Schema.Unknown,
 }) {
-  override get message() {
+  public override get message() {
     return `Fulfillment failed after ${this.completedCommands} completed commands. The failed command may require reconciliation.`
   }
 }

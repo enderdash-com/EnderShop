@@ -222,16 +222,17 @@ test("a submitted D1 operation settles before cancellation returns", async () =>
   const controller = new AbortController()
   const database = makeShopDatabase(() => fixture.db)
   let settled = false
-  const result = Effect.runPromiseExit(
-    databaseOperation("delayed-write", () => {
-      start()
-      return pending
-    }).pipe(Effect.provideService(ShopDatabase, database)),
-    { signal: controller.signal }
-  ).then((exit) => {
+  const result = (async () => {
+    const exit = await Effect.runPromiseExit(
+      databaseOperation("delayed-write", () => {
+        start()
+        return pending
+      }).pipe(Effect.provideService(ShopDatabase, database)),
+      { signal: controller.signal }
+    )
     settled = true
     return exit
-  })
+  })()
   await started
   controller.abort()
   await Promise.resolve()

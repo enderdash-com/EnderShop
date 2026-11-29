@@ -148,13 +148,14 @@ test("submitted Stripe mutations settle before cancellation returns", async () =
   })
   const controller = new AbortController()
   let settled = false
-  const result = Effect.runPromiseExit(
-    gateway.checkout({ mode: "payment" }).pipe(Effect.provide(settings)),
-    { signal: controller.signal }
-  ).then((exit) => {
+  const result = (async () => {
+    const exit = await Effect.runPromiseExit(
+      gateway.checkout({ mode: "payment" }).pipe(Effect.provide(settings)),
+      { signal: controller.signal }
+    )
     settled = true
     return exit
-  })
+  })()
   await started
   controller.abort()
   await Promise.resolve()
