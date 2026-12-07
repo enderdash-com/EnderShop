@@ -31,6 +31,7 @@
     }
   },
   "categories": {
+    "nursery": "error",
     "correctness": "error",
     "suspicious": "error",
     "perf": "error",
@@ -57,6 +58,12 @@
     "packages/ui/src/components/**"
   ],
   "overrides": [
+    {
+      "files": ["**/*.{ts,tsx,mts,cts}"],
+      "rules": {
+        "eslint/no-undef": "off"
+      }
+    },
     {
       "files": [
         "apps/web/src/lib/server/**",
