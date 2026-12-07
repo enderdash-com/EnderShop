@@ -124,7 +124,7 @@ test("a lost command acknowledgement is classified as uncertain and never retrie
     attempts++
     return Promise.reject(new Error("lost connection"))
   })
-  const outcome = await run(Effect.result(gateway.execute(command)))
+  const outcome = await gateway.execute(command).pipe(Effect.result, run)
   assert.equal(attempts, 1)
   assert.ok(Result.isFailure(outcome))
   assert.equal(outcome.failure._tag, "EnderdashError")
@@ -485,7 +485,7 @@ test("an empty successful command response remains an uncertain response failure
     attempts++
     return Promise.resolve(new Response(null, { status: 204 }))
   })
-  const outcome = await run(Effect.result(gateway.execute(command)))
+  const outcome = await gateway.execute(command).pipe(Effect.result, run)
   assert.equal(attempts, 1)
   assert.ok(Result.isFailure(outcome))
   assert.equal(outcome.failure._tag, "EnderdashError")

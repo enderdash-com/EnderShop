@@ -107,7 +107,7 @@ test("failed fulfillment releases its marker so Stripe can replay the event", as
     )
   const event = await checkoutEvent()
   try {
-    const failed = await run(Effect.result(processStripeEvent(event)))
+    const failed = await processStripeEvent(event).pipe(Effect.result, run)
     assert.ok(Result.isFailure(failed))
     assert.equal(failed.failure._tag, "WebhookProcessingError")
     assert.equal((await marker(event.id)).length, 0)
@@ -238,12 +238,10 @@ test("failed claim release retains both the processing and cleanup failure", asy
         : fixture.database.run(operation, execute),
   }
   try {
-    const outcome = await run(
-      Effect.result(
-        processStripeEvent(event).pipe(
-          Effect.provideService(ShopDatabase, database)
-        )
-      )
+    const outcome = await processStripeEvent(event).pipe(
+      Effect.provideService(ShopDatabase, database),
+      Effect.result,
+      run
     )
     assert.ok(Result.isFailure(outcome))
     assert.equal(outcome.failure._tag, "WebhookProcessingError")

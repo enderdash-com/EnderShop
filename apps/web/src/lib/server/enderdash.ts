@@ -13,7 +13,7 @@ const lookupSchema = Schema.Struct({
   username: Schema.optional(Schema.String),
   uuid: Schema.optional(Schema.String),
   primary_group: Schema.optional(Schema.String),
-  groups: Schema.mutable(Schema.Array(Schema.String)),
+  groups: Schema.String.pipe(Schema.Array, Schema.mutable),
 })
 const groupSchema = Schema.Struct({
   name: Schema.String,
@@ -27,7 +27,7 @@ const snapshotSchema = Schema.Struct({
       uuid: Schema.String,
       username: Schema.optional(Schema.String),
       primary_group: Schema.String,
-      groups: Schema.mutable(Schema.Array(groupSchema)),
+      groups: groupSchema.pipe(Schema.Array, Schema.mutable),
       prefix: Schema.optional(Schema.String),
       suffix: Schema.optional(Schema.String),
     })

@@ -12,7 +12,7 @@ test("framework errors preserve public messages without transporting typed cause
     cause: new Error("SQL parameters contain private credentials"),
   })
   await assert.rejects(
-    Effect.runPromise(publicShopEffect(Effect.fail(internal))),
+    internal.pipe(Effect.fail, publicShopEffect, Effect.runPromise),
     (error: unknown) => {
       assert.ok(error instanceof Error)
       assert.equal(
@@ -37,19 +37,13 @@ test("framework errors preserve public messages without transporting typed cause
 
 test("input failures retain their public text at the framework boundary", async () => {
   await assert.rejects(
-    Effect.runPromise(
-      publicShopEffect(
-        Effect.fail(
-          ShopInputError.make({
-            message: "Create an account before purchasing.",
-          })
-        )
-      )
-    ),
+    ShopInputError.make({
+      message: "Create an account before purchasing.",
+    }).pipe(Effect.fail, publicShopEffect, Effect.runPromise),
     { message: "Create an account before purchasing." }
   )
   assert.equal(
-    await Effect.runPromise(publicShopEffect(Effect.succeed("ready"))),
+    await Effect.succeed("ready").pipe(publicShopEffect, Effect.runPromise),
     "ready"
   )
 })
