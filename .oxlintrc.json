@@ -28,6 +28,9 @@
   "settings": {
     "better-tailwindcss": {
       "entryPoint": "../../packages/ui/src/styles/globals.css"
+    },
+    "shadcn": {
+      "note": "See AGENTS.md, UI lint policy."
     }
   },
   "categories": {
@@ -387,7 +390,17 @@
     "shadcn/no-arbitrary-values": "error",
     "shadcn/no-inline-styles": "error",
     "shadcn/no-raw-colors": "error",
-    "shadcn/no-restyle": ["error", { "allow": ["layout"] }],
+    "shadcn/no-restyle": [
+      "error",
+      {
+        "allow": ["layout"],
+        // No arbitrary variants and no important modifier on components.
+        // Entries with a colon match the whole class. Entries without one see
+        // only the base utility, so "*!" would deny every class. The
+        // better-tailwindcss/no-restricted-classes rule catches bare "gap-0!".
+        "deny": ["[*:*", "*:[*:*", "*:*!"]
+      }
+    ],
     "shadcn/no-unknown-classes": "error",
     "shadcn/require-static-classes": "error",
     "typescript/array-type": [
@@ -405,6 +418,17 @@
       }
     ],
     "unicorn/no-abusive-eslint-disable": "error",
+    "better-tailwindcss/no-restricted-classes": [
+      "error",
+      {
+        "restrict": [
+          {
+            "pattern": "^!|!$",
+            "message": "Do not use the important modifier. Fix the conflicting class or add a component variant."
+          }
+        ]
+      }
+    ],
     "better-tailwindcss/no-conflicting-classes": "error",
     "better-tailwindcss/no-duplicate-classes": "error",
     "better-tailwindcss/no-deprecated-classes": "error",
