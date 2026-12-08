@@ -42,7 +42,7 @@
 
 - For shadcn/ui work, use the `shadcn` skill and component documentation.
 - Compose existing shadcn/ui components before writing custom primitives. Use `Field`, `InputGroup`, and `Item` where appropriate.
-- Fix application consumers before changing `components/ui`. Change a shared primitive only for a demonstrated component defect.
+- Edit `components/ui` freely. Turn a repeated pattern into a variant or prop instead of a call-site restyle. Change an existing default only on purpose, and check its other consumers.
 
 ## UI lint policy
 
@@ -53,6 +53,7 @@
 - Use theme tokens from `packages/ui/src/styles/globals.css` instead of raw colors, inline styles, or arbitrary values such as `text-[10px]`. Add a token when a value repeats.
 - Every lint exception needs a reason comment: a per-file override, a contract allowance, a `no-arbitrary-values` allow entry, or a disable comment.
 - `bun run lint:ui-exceptions` fails when the exceptions grow. The counts in `scripts/check-ui-lint-exceptions.ts` may only go down.
+- The lint rules cannot see CSS `@apply`. The same check counts arbitrary values and raw palette colors inside `@apply` in package stylesheets. Use theme tokens there too.
 
 ## Design skills
 
