@@ -5,6 +5,7 @@
     "moduleResolution": "bundler",
     "skipLibCheck": true,
     "strict": true,
+    "noPropertyAccessFromIndexSignature": true,
     "exactOptionalPropertyTypes": true
   }
 }
