@@ -11,8 +11,9 @@ const settings = Layer.succeed(ShopSettings, {
   require: () => Effect.succeed("sk_test"),
 })
 
-const run = <TValue>(program: Effect.Effect<TValue, unknown, ShopSettings>) =>
-  Effect.runPromise(program.pipe(Effect.provide(settings)))
+const run = <TValue, TError>(
+  program: Effect.Effect<TValue, TError, ShopSettings>
+) => Effect.runPromise(program.pipe(Effect.provide(settings)))
 
 test("every Stripe operation retains the pinned API version with SDK 23", async () => {
   const calls: Array<{ method: string | undefined; path: string }> = []
