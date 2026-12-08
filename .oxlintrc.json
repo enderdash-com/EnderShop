@@ -398,7 +398,7 @@
         // Entries with a colon match the whole class. Entries without one see
         // only the base utility, so "*!" would deny every class. The
         // better-tailwindcss/no-restricted-classes rule catches bare "gap-0!".
-        "deny": ["[*:*", "*:[*:*", "*:*!"]
+        "deny": ["[*:*", "*-[*:*", "*:[*]:*", "*:*!"]
       }
     ],
     "shadcn/no-unknown-classes": "error",
