@@ -54,7 +54,7 @@ const snapshotResponseSchema = Schema.Struct({
 })
 export type LuckPermsLookup = typeof lookupSchema.Type
 
-const encodeRequestBody = Schema.encodeSync(
+const encodeRequestBody = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Unknown)
 )
 
@@ -116,7 +116,7 @@ export function makeEnderdashGateway(
       const baseUrl = yield* setting("ENDERDASH_BASE_URL")
       const apiKey = yield* setting("ENDERDASH_API_KEY")
       const failure = (cause: unknown) =>
-        cause instanceof EnderdashError
+        Schema.is(EnderdashError)(cause)
           ? cause
           : EnderdashError.make({
               operation,
@@ -139,6 +139,9 @@ export function makeEnderdashGateway(
                 Effect.interruptible,
                 Effect.forkScoped
               )
+              const body = yield* encodeRequestBody(input).pipe(
+                Effect.mapError(failure)
+              )
               const result = yield* Effect.tryPromise({
                 try: async () => {
                   const fetched = await fetcher(
@@ -149,7 +152,7 @@ export function makeEnderdashGateway(
                         "Content-Type": "application/json",
                         "X-API-Key": apiKey,
                       },
-                      body: encodeRequestBody(input),
+                      body,
                       signal: controller.signal,
                     }
                   )

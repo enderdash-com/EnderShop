@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { after, before, test } from "node:test"
 
 import { eq } from "drizzle-orm"
-import { Effect, Exit, Result } from "effect"
+import { Effect, Exit, Result, Schema } from "effect"
 
 import { EnderdashError } from "./enderdash"
 import { stripeEvent as stripeEventTable } from "./schema"
@@ -245,7 +245,7 @@ test("failed claim release retains both the processing and cleanup failure", asy
     )
     assert.ok(Result.isFailure(outcome))
     assert.equal(outcome.failure._tag, "WebhookProcessingError")
-    assert.ok(outcome.failure.releaseFailure instanceof ShopStoreError)
+    assert.ok(Schema.is(ShopStoreError)(outcome.failure.releaseFailure))
     assert.equal((await marker(event.id)).length, 1)
   } finally {
     fixture.enderdash.execute = original
