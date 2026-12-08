@@ -172,6 +172,21 @@
         // Each test runs its own Effect program, so providing layers there is an entry point.
         "effecttsgo/strict-effect-provide": "off"
       }
+    },
+    {
+      // Tests, scripts, and config files may decode fixtures and inputs synchronously.
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "scripts/**",
+        "**/*.config.{ts,mts,cts,js,mjs,cjs}"
+      ],
+      "rules": { "effecttsgo/schema-sync": "off" }
+    },
+    {
+      // Tests build Promises directly to hold fake responses open and control timing.
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": { "effecttsgo/new-promise": "off" }
     }
   ],
   "rules": {
@@ -316,6 +331,11 @@
     // Broad truthiness rewrites would change existing empty-string and null handling.
     "effecttsgo/type-union-to-schema-union": "error",
     "effecttsgo/unnecessary-arrow-block": "error",
+    "effecttsgo/instance-of-schema": "error",
+    "effecttsgo/new-promise": "error",
+    "effecttsgo/prefer-effect-number": "error",
+    "effecttsgo/prefer-effect-record": "error",
+    "effecttsgo/schema-sync": "error",
 
     "typescript/use-unknown-in-catch-callback-variable": "error",
     "typescript/no-invalid-void-type": "error",
