@@ -121,6 +121,12 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --font-sans: "Noto Sans Variable", sans-serif;
   --font-heading: "Noto Serif Variable", serif;
+  /* Small uppercase labels: eyebrows, badges, the wordmark, and fine print. */
+  --text-2xs: 0.625rem;
+  --tracking-eyebrow: 0.3em;
+  --tracking-label: 0.24em;
+  --tracking-wordmark: 0.22em;
+  --tracking-fine-print: 0.18em;
 }
 
 @layer base {

@@ -93,7 +93,7 @@ export function PurchaseHistory({
               </span>
             </div>
 
-            <span className="hidden shrink-0 text-[10px] tracking-[0.24em] text-muted-foreground uppercase sm:inline">
+            <span className="hidden shrink-0 text-2xs tracking-label text-muted-foreground uppercase sm:inline">
               {humanKind(record.productKind)}
             </span>
           </li>

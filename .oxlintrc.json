@@ -384,18 +384,7 @@
     "import/no-commonjs": "error",
     "import/no-duplicates": "error",
     "react/react-in-jsx-scope": "off",
-    "shadcn/no-arbitrary-values": [
-      "error",
-      {
-        "allow": [
-          "text-[10px]",
-          "tracking-[0.18em]",
-          "tracking-[0.22em]",
-          "tracking-[0.24em]",
-          "tracking-[0.3em]"
-        ]
-      }
-    ],
+    "shadcn/no-arbitrary-values": "error",
     "shadcn/no-inline-styles": "error",
     "shadcn/no-raw-colors": "error",
     "shadcn/no-restyle": ["error", { "allow": ["layout"] }],

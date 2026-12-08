@@ -42,7 +42,7 @@ export function SiteFooter() {
             </Link>
           </nav>
         </div>
-        <p className="border-t border-border/50 pt-4 text-[10px] leading-relaxed tracking-[0.18em] text-muted-foreground uppercase">
+        <p className="border-t border-border/50 pt-4 text-2xs/relaxed tracking-fine-print text-muted-foreground uppercase">
           Not an official Minecraft product. Not approved by or associated with
           Mojang or Microsoft.
         </p>

@@ -168,7 +168,7 @@ export function App() {
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 px-6 pb-16">
         <section className="flex flex-col items-center gap-5 pt-14 text-center sm:pt-20">
-          <span className="inline-flex items-center gap-2 border border-border bg-muted/60 px-3 py-1 text-[10px] font-semibold tracking-[0.3em] text-muted-foreground uppercase">
+          <span className="inline-flex items-center gap-2 border border-border bg-muted/60 px-3 py-1 text-2xs font-semibold tracking-eyebrow text-muted-foreground uppercase">
             <span className="size-1.5 bg-foreground/60" />
             Official server shop
           </span>
@@ -207,7 +207,7 @@ export function App() {
 
         <section className="flex flex-col gap-3 border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-semibold tracking-[0.3em] text-muted-foreground uppercase">
+            <span className="text-2xs font-semibold tracking-eyebrow text-muted-foreground uppercase">
               {usernameReady ? "Delivering to" : "Link your player"}
             </span>
             <span className="font-heading text-base tracking-wide">
@@ -216,7 +216,7 @@ export function App() {
                 : "Enter your Minecraft username"}
             </span>
             {usernameReady ? (
-              <span className="font-mono text-[10px] tracking-wider text-muted-foreground">
+              <span className="font-mono text-2xs tracking-wider text-muted-foreground">
                 UUID {shortUuid(shopState?.profile.minecraftUuid)}
               </span>
             ) : null}
@@ -385,7 +385,7 @@ function TierColumn({
             <Icon className="size-4" />
           </span>
           <div className="flex flex-col">
-            <span className="text-[10px] font-semibold tracking-[0.3em] text-muted-foreground uppercase">
+            <span className="text-2xs font-semibold tracking-eyebrow text-muted-foreground uppercase">
               Tier
             </span>
             <h3 className="font-heading text-lg font-semibold tracking-wide">
@@ -548,7 +548,7 @@ function UltraCard({
     <article className="flex flex-col gap-3 border border-border/70 bg-muted/30 p-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <div className="text-[10px] font-semibold tracking-[0.3em] text-muted-foreground uppercase">
+          <div className="text-2xs font-semibold tracking-eyebrow text-muted-foreground uppercase">
             Ultra subscription
           </div>
           <h4 className="font-heading text-base tracking-wide">
@@ -559,7 +559,7 @@ function UltraCard({
           <div className="font-heading text-xl font-semibold tabular-nums">
             {product.priceLabel.split(" / ")[0]}
           </div>
-          <div className="text-[10px] tracking-wider text-muted-foreground uppercase">
+          <div className="text-2xs tracking-wider text-muted-foreground uppercase">
             / month
           </div>
         </div>
