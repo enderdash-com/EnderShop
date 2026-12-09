@@ -43,3 +43,6 @@ npm-debug.log*
 !/.idea/
 /.idea/*
 !/.idea/icon.svg
+
+# TypeScript build mode state
+*.tsbuildinfo
