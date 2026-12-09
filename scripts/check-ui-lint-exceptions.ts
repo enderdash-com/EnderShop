@@ -49,7 +49,9 @@ function isObject(value: unknown): value is JsonObject {
 }
 
 function objects(value: unknown): ReadonlyArray<JsonObject> {
-  return Array.isArray(value) ? value.filter(isObject) : []
+  return Array.isArray(value)
+    ? value.filter((item): item is JsonObject => isObject(item))
+    : []
 }
 
 function strings(value: unknown): ReadonlyArray<string> {
@@ -72,7 +74,7 @@ function extraAllowances(policy: JsonObject): number {
 }
 
 const disableComment =
-  /(?:oxlint|eslint)-disable(?:-next-line|-line)?\b[^\n]*\bshadcn\//g
+  /(?:oxlint|eslint)-disable(?:-next-line|-line)?\b[^\n]*\bshadcn\//gu
 
 const palette =
   "slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose"
@@ -153,12 +155,17 @@ export function countExceptions(
   }
 }
 
+function isCounterName(key: string): key is keyof ExceptionCounts {
+  return Object.hasOwn(baseline, key)
+}
+
 export function compareWithBaseline(
   counts: ExceptionCounts,
   limits: ExceptionCounts
 ): ReadonlyArray<string> {
-  return (Object.keys(limits) as ReadonlyArray<keyof ExceptionCounts>).flatMap(
-    (key) => {
+  return Object.keys(limits)
+    .filter((key) => isCounterName(key))
+    .flatMap((key) => {
       if (counts[key] > limits[key]) {
         return [
           `${key} grew to ${String(counts[key])} (baseline ${String(limits[key])}). Fix the code instead of adding an exception.`,
@@ -170,8 +177,7 @@ export function compareWithBaseline(
         ]
       }
       return []
-    }
-  )
+    })
 }
 
 if (import.meta.main) {
