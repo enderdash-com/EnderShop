@@ -15,7 +15,7 @@
     "knip": "knip"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.76.2",
+    "@effect/tsgo": "0.77.1",
     "@shadcn/lint": "0.2.5",
     "@tanstack/eslint-plugin-query": "5.108.7",
     "@tanstack/eslint-plugin-router": "1.163.0",
