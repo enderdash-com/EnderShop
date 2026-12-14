@@ -240,10 +240,20 @@ export function makeEnderdashGateway(
                     )
                   }),
                 ({ reader, abort }) =>
-                  Effect.promise(async () => {
+                  Effect.gen(function* () {
                     controller.signal.removeEventListener("abort", abort)
-                    await reader?.cancel().catch(() => {})
-                    reader?.releaseLock()
+                    if (!reader) return
+                    yield* Effect.tryPromise({
+                      try: () => reader.cancel(),
+                      catch: failure,
+                    }).pipe(
+                      Effect.ignore,
+                      Effect.ensuring(
+                        Effect.sync(() => {
+                          reader.releaseLock()
+                        })
+                      )
+                    )
                   })
               )
             }),

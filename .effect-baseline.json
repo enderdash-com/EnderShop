@@ -22,16 +22,14 @@
   "apps/web/src/lib/auth/two-factor-methods.ts#global-json": 1,
   "apps/web/src/lib/server/auth.ts#async-function": 2,
   "apps/web/src/lib/server/auth.ts#crypto-random-uuid": 2,
-  "apps/web/src/lib/server/enderdash.ts#async-function": 2,
+  "apps/web/src/lib/server/enderdash.ts#async-function": 1,
   "apps/web/src/lib/server/schema.ts#global-date": 12,
   "apps/web/src/lib/server/shop-functions.ts#async-function": 1,
   "apps/web/src/lib/server/shop-runtime.ts#runtime-execution": 1,
-  "apps/web/src/lib/server/shop-services.ts#async-function": 1,
   "apps/web/src/lib/server/shop-test-fixture.ts#async-function": 3,
   "apps/web/src/lib/server/shop-test-fixture.ts#crypto-random-uuid": 1,
   "apps/web/src/lib/server/shop-test-fixture.ts#global-date": 1,
   "apps/web/src/lib/server/shop-test-fixture.ts#global-json": 1,
   "apps/web/src/lib/server/shop-test-fixture.ts#node-builtin-import": 1,
-  "apps/web/src/lib/server/stripe-gateway.ts#async-function": 1,
   "apps/web/src/lib/shop/site.ts#async-function": 1
 }

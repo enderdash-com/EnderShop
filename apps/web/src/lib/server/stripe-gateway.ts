@@ -123,7 +123,7 @@ export function makeStripeGateway(
       // Stripe does not expose an AbortSignal here. Wait for the submitted request
       // before the enclosing program settles or starts recovery.
       return yield* Effect.tryPromise({
-        try: async () => execute(stripe),
+        try: () => execute(stripe),
         catch: (cause) => StripeOperationError.make({ operation, cause }),
       }).pipe(Effect.uninterruptible)
     })

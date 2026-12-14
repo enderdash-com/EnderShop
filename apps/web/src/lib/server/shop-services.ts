@@ -65,7 +65,7 @@ export function makeShopDatabase(
     // surrounding operation releases a claim or starts recovery.
     run: (operation, execute) =>
       Effect.tryPromise({
-        try: async () => execute(resolve()),
+        try: () => execute(resolve()),
         catch: (cause) => ShopStoreError.make({ operation, cause }),
       }).pipe(Effect.uninterruptible),
   }
