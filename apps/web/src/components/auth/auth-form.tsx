@@ -11,6 +11,7 @@ import type {
   AdditionalField as AdditionalFieldConfig,
   AdditionalFieldFormValue,
 } from "@better-auth-ui/core"
+import { useAtomSet } from "@effect/atom-react"
 import { createFormHook, createFormHookContexts } from "@tanstack/react-form"
 import type { AnyFormApi } from "@tanstack/react-form"
 import { Button } from "@workspace/ui/components/button"
@@ -23,10 +24,11 @@ import {
 import { Input } from "@workspace/ui/components/input"
 import { Spinner } from "@workspace/ui/components/spinner"
 import { Effect } from "effect"
+import { Atom } from "effect/reactivity"
 import { useRef } from "react"
 import type { ComponentProps, FormEvent, ReactNode } from "react"
 
-import { runClientEffect, tryClientPromise } from "@/lib/client-runtime"
+import { appRuntime, tryClientPromise } from "@/lib/atom-runtime"
 
 import { AdditionalField } from "./additional-field"
 import type { AdditionalFieldProps } from "./additional-field"
@@ -131,6 +133,50 @@ export const submitAuthForm = Effect.fn("submitAuthForm")(function* (
   )
 })
 
+/**
+ * Submits an auth form, focuses the first invalid control when validation
+ * fails and then calls `onSettled`. Forms on one page submit independently,
+ * and a submission finishes even when its form unmounts.
+ */
+const authFormSubmitAtom = appRuntime
+  .fn(
+    ({
+      form,
+      onInvalid,
+      onSettled,
+      serverErrorMessage,
+    }: {
+      readonly form: AnyFormApi
+      readonly onInvalid: () => void
+      readonly onSettled: () => void
+      readonly serverErrorMessage: string
+    }) =>
+      submitAuthForm(form, serverErrorMessage).pipe(
+        Effect.tap((isValid) =>
+          Effect.sync(() => {
+            if (!isValid) onInvalid()
+          })
+        ),
+        Effect.ensuring(Effect.sync(onSettled))
+      ),
+    { concurrent: true }
+  )
+  .pipe(Atom.keepAlive)
+
+/**
+ * Makes an atom that runs a Better Auth mutation for a form's `onSubmit`.
+ * The mutation reports its own errors through its configured handler, so the
+ * atom ignores them. Set it with `useAtomSet(atom, { mode: "promise" })`. The
+ * mutation finishes even when the form unmounts.
+ */
+export function makeAuthMutationAtom() {
+  return appRuntime
+    .fn(({ mutate }: { readonly mutate: () => Promise<unknown> }) =>
+      Effect.tryPromise(mutate).pipe(Effect.ignore)
+    )
+    .pipe(Atom.keepAlive)
+}
+
 type AuthFormRootProps = Omit<ComponentProps<"form">, "onSubmit"> & {
   onBeforeSubmit?: () => void
   serverErrorMessage?: string
@@ -145,6 +191,7 @@ function AuthFormRoot({
 }: AuthFormRootProps) {
   const form = useFormContext()
   const submittingRef = useRef(false)
+  const submitForm = useAtomSet(authFormSubmitAtom)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -153,20 +200,14 @@ function AuthFormRoot({
     const formElement = event.currentTarget
     onBeforeSubmit?.()
     submittingRef.current = true
-    void runClientEffect(
-      submitAuthForm(form, serverErrorMessage).pipe(
-        Effect.tap((isValid) =>
-          Effect.sync(() => {
-            if (!isValid) focusFirstInvalidAuthFormControl(formElement)
-          })
-        ),
-        Effect.ensuring(
-          Effect.sync(() => {
-            submittingRef.current = false
-          })
-        )
-      )
-    )
+    submitForm({
+      form,
+      onInvalid: () => focusFirstInvalidAuthFormControl(formElement),
+      onSettled: () => {
+        submittingRef.current = false
+      },
+      serverErrorMessage,
+    })
   }
 
   return (

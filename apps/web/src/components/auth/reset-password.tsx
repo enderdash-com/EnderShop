@@ -7,6 +7,7 @@ import {
   validateStringLength,
 } from "@better-auth-ui/core"
 import { useAuth, useResetPassword } from "@better-auth-ui/react"
+import { useAtomSet } from "@effect/atom-react"
 import {
   Card,
   CardContent,
@@ -27,15 +28,18 @@ import {
   InputGroupInput,
 } from "@workspace/ui/components/input-group"
 import { cn } from "cn"
-import { Effect } from "effect"
 import { Eye, EyeOff } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
-import { runClientEffect } from "@/lib/client-runtime"
-
-import { isAuthFormFieldInvalid, useAuthForm } from "./auth-form"
+import {
+  isAuthFormFieldInvalid,
+  makeAuthMutationAtom,
+  useAuthForm,
+} from "./auth-form"
 import { PasswordStrengthMeter } from "./password-strength-meter"
+
+const resetPasswordAtom = makeAuthMutationAtom()
 
 export type ResetPasswordProps = {
   className?: string
@@ -96,26 +100,25 @@ export function ResetPassword({ className }: ResetPasswordProps) {
     }
   }, [localization.auth.invalidResetPasswordToken, navigate, signInURL])
 
+  const submitResetPassword = useAtomSet(resetPasswordAtom, {
+    mode: "promise",
+  })
   const form = useAuthForm({
     defaultValues: { confirmPassword: "", password: "" },
-    onSubmit: ({ value }) =>
-      runClientEffect(
-        Effect.gen(function* () {
-          const searchParams = new URLSearchParams(window.location.search)
-          const token = searchParams.get("token") as string
+    onSubmit: ({ value }) => {
+      const searchParams = new URLSearchParams(window.location.search)
+      const token = searchParams.get("token") as string
 
-          if (!token) {
-            toast.error(localization.auth.invalidResetPasswordToken)
-            navigate({ to: signInURL })
-            return
-          }
+      if (!token) {
+        toast.error(localization.auth.invalidResetPasswordToken)
+        navigate({ to: signInURL })
+        return
+      }
 
-          // The mutation reports the error through its configured handler.
-          yield* Effect.tryPromise(() =>
-            resetPassword({ token, newPassword: value.password })
-          ).pipe(Effect.ignore)
-        })
-      ),
+      return submitResetPassword({
+        mutate: () => resetPassword({ token, newPassword: value.password }),
+      })
+    },
   })
 
   return (

@@ -14,12 +14,13 @@
     "db:apply:remote": "cf d1 migrations apply 3f150b65-5c7a-4abf-9320-cc3a42fd7559 --dir drizzle",
     "lint": "bun run cf-typegen && oxlint",
     "typecheck": "bun run cf-typegen && tsrs --noEmit",
-    "test": "bun test src/lib/server src/lib/shop/input-schemas.test.ts"
+    "test": "bun test src/lib/server src/lib/shop/input-schemas.test.ts src/components/auth/verify-email-cooldown.test.ts"
   },
   "dependencies": {
     "@better-auth-ui/core": "^1.7.33",
     "@better-auth-ui/react": "^1.7.33",
     "@better-auth/drizzle-adapter": "^1.7.15",
+    "@effect/atom-react": "4.2.1",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-form": "^1.33.5",
     "@tanstack/react-query": "^5.102.8",

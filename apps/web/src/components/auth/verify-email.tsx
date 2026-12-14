@@ -1,5 +1,6 @@
 import { getAuthCallbackURL } from "@better-auth-ui/core"
 import { useAuth, useSendVerificationEmail } from "@better-auth-ui/react"
+import { useAtom, useAtomMount } from "@effect/atom-react"
 import { Button } from "@workspace/ui/components/button"
 import {
   Card,
@@ -10,21 +11,20 @@ import {
 import { FieldDescription } from "@workspace/ui/components/field"
 import { Spinner } from "@workspace/ui/components/spinner"
 import { cn } from "cn"
-import { Effect } from "effect"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
-import { startClientEffect } from "@/lib/client-runtime"
-
 import { OpenEmailButton } from "./open-email-button"
 import { useIsHydrated } from "./use-is-hydrated"
+import {
+  RESEND_COOLDOWN_SECONDS,
+  resendCooldownAtom,
+  resendCooldownTimerAtom,
+} from "./verify-email-cooldown"
 
 export type VerifyEmailProps = {
   className?: string
 }
-
-/** Seconds the resend button stays disabled to prevent spamming the endpoint. */
-const RESEND_COOLDOWN_SECONDS = 60
 
 /**
  * Render a card prompting the user to verify their email, with a resend button
@@ -53,26 +53,11 @@ export function VerifyEmail({ className }: VerifyEmailProps) {
   const [email, setEmail] = useState(
     (isHydrated && sessionStorage.getItem("better-auth-ui.verify-email")) || ""
   )
-  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS)
+  const [cooldown, setCooldown] = useAtom(resendCooldownAtom)
 
   useEffect(() => {
     setEmail(sessionStorage.getItem("better-auth-ui.verify-email") ?? "")
   }, [])
-
-  useEffect(() => {
-    if (cooldown <= 0 || !email) return
-
-    return startClientEffect(
-      Effect.sleep("1 second").pipe(
-        Effect.andThen(
-          Effect.sync(() => {
-            setCooldown((current) => (current > 0 ? current - 1 : 0))
-          })
-        ),
-        Effect.forever
-      )
-    )
-  }, [cooldown, email])
 
   const { mutate: sendVerificationEmail, isPending } = useSendVerificationEmail(
     authClient,
@@ -102,6 +87,7 @@ export function VerifyEmail({ className }: VerifyEmailProps) {
 
           {email && (
             <div className="flex flex-col gap-3">
+              <ResendCooldownTimer />
               <OpenEmailButton email={email} />
 
               <Button
@@ -142,4 +128,10 @@ export function VerifyEmail({ className }: VerifyEmailProps) {
       </CardContent>
     </Card>
   )
+}
+
+/** Runs the resend cooldown while an email is stored. */
+function ResendCooldownTimer() {
+  useAtomMount(resendCooldownTimerAtom)
+  return null
 }

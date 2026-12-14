@@ -4,6 +4,7 @@ import type {
   AdditionalFieldFormValue,
 } from "@better-auth-ui/core"
 import { useAuth, useCopyToClipboard } from "@better-auth-ui/react"
+import { useAtomSet } from "@effect/atom-react"
 import { buttonVariants } from "@workspace/ui/components/button"
 import { Calendar } from "@workspace/ui/components/calendar"
 import { Checkbox } from "@workspace/ui/components/checkbox"
@@ -46,13 +47,13 @@ import { Switch } from "@workspace/ui/components/switch"
 import { Textarea } from "@workspace/ui/components/textarea"
 import { cn } from "cn"
 import { format } from "date-fns"
-import { Console, DateTime, Option } from "effect"
+import { DateTime, Option } from "effect"
 import { CalendarIcon, Check, ChevronDownIcon, Copy } from "lucide-react"
 import { useRef, useState } from "react"
 import type { ComponentType } from "react"
 import { toast } from "sonner"
 
-import { startClientEffect } from "@/lib/client-runtime"
+import { consoleErrorAtom } from "@/lib/atom-runtime"
 
 export type AdditionalFieldProps = {
   name: string
@@ -123,9 +124,10 @@ function CopyButton({
   isDisabled?: boolean | undefined
 }) {
   const { localization } = useAuth()
+  const logError = useAtomSet(consoleErrorAtom)
   const { copied, copy } = useCopyToClipboard({
     onError: (error) => {
-      startClientEffect(Console.error("[Better Auth UI] Copy failed", error))
+      logError(["[Better Auth UI] Copy failed", error])
       toast.error(localization.errors.copyFailed)
     },
   })

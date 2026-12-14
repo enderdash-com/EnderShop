@@ -18,6 +18,7 @@ import {
   useSession,
 } from "@better-auth-ui/react"
 import { useRequestPasswordResetOtp } from "@better-auth-ui/react/plugins/email-otp"
+import { useAtomSet } from "@effect/atom-react"
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent, CardFooter } from "@workspace/ui/components/card"
 import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field"
@@ -31,16 +32,19 @@ import {
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { Spinner } from "@workspace/ui/components/spinner"
 import { cn } from "cn"
-import { Effect } from "effect"
 import { Eye, EyeOff } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 
-import { runClientEffect } from "@/lib/client-runtime"
-
-import { isAuthFormFieldInvalid, useAuthForm } from "../../auth-form"
+import {
+  isAuthFormFieldInvalid,
+  makeAuthMutationAtom,
+  useAuthForm,
+} from "../../auth-form"
 import { OpenEmailButton } from "../../open-email-button"
 import { PasswordStrengthMeter } from "../../password-strength-meter"
+
+const changePasswordAtom = makeAuthMutationAtom()
 
 export type ChangePasswordProps = {
   className?: string | undefined
@@ -233,6 +237,9 @@ function ChangePasswordForm({
 
   const [isCompromised, setIsCompromised] = useState(false)
 
+  const submitChangePassword = useAtomSet(changePasswordAtom, {
+    mode: "promise",
+  })
   const form = useAuthForm({
     defaultValues: {
       confirmPassword: "",
@@ -240,16 +247,14 @@ function ChangePasswordForm({
       newPassword: "",
     },
     onSubmit: ({ value }) =>
-      // The mutation reports the error through its configured handler.
-      runClientEffect(
-        Effect.tryPromise(() =>
+      submitChangePassword({
+        mutate: () =>
           changePassword({
             currentPassword: value.currentPassword,
             newPassword: value.newPassword,
             revokeOtherSessions: true,
-          })
-        ).pipe(Effect.ignore)
-      ),
+          }),
+      }),
   })
 
   return (

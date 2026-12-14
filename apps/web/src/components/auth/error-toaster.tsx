@@ -8,20 +8,21 @@ import {
 } from "@better-auth-ui/core"
 import { oneTapMutationKeys } from "@better-auth-ui/core/plugins/one-tap"
 import { useAuth } from "@better-auth-ui/react"
+import { useAtomSet } from "@effect/atom-react"
 import {
   matchMutation,
   matchQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { Console } from "effect"
 import { useEffect } from "react"
 import { toast } from "sonner"
 
-import { startClientEffect } from "@/lib/client-runtime"
+import { consoleErrorAtom } from "@/lib/atom-runtime"
 
 export function ErrorToaster() {
   const { localization } = useAuth()
   const queryClient = useQueryClient()
+  const logError = useAtomSet(consoleErrorAtom)
 
   useEffect(() => {
     const queryCache = queryClient.getQueryCache()
@@ -36,7 +37,7 @@ export function ErrorToaster() {
       if (getAuthErrorCode(error) === "EMAIL_NOT_VERIFIED") return
       const message = getAuthErrorMessage(error, localization)
       if (message) {
-        startClientEffect(Console.error("[Better Auth UI]", error))
+        logError(["[Better Auth UI]", error])
         toast.error(message)
       }
     }
@@ -79,7 +80,7 @@ export function ErrorToaster() {
         mutation.options.mutationKey
       )
       if (message) {
-        startClientEffect(Console.error("[Better Auth UI]", error))
+        logError(["[Better Auth UI]", error])
         toast.error(message)
       }
     }
@@ -96,7 +97,7 @@ export function ErrorToaster() {
         mutationCache.config.onError = previousMutationOnError
       }
     }
-  }, [queryClient, localization])
+  }, [queryClient, localization, logError])
 
   return null
 }

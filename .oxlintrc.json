@@ -119,7 +119,7 @@
     {
       // Oxlint mistakes Schema.TaggedError class factories for thrown errors.
       "files": [
-        "apps/web/src/lib/client-runtime.ts",
+        "apps/web/src/lib/atom-runtime.ts",
         "apps/web/src/lib/server/enderdash.ts",
         "apps/web/src/lib/server/fulfillment.ts",
         "apps/web/src/lib/server/shop-services.ts",

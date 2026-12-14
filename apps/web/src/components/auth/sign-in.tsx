@@ -17,6 +17,7 @@ import {
   useFetchOptions,
   useSignInEmail,
 } from "@better-auth-ui/react"
+import { useAtomSet } from "@effect/atom-react"
 import { useIsMutating } from "@tanstack/react-query"
 import {
   Card,
@@ -41,11 +42,12 @@ import {
 } from "@workspace/ui/components/input-group"
 import { cn } from "cn"
 import { Effect } from "effect"
+import { Atom } from "effect/reactivity"
 import { Eye, EyeOff } from "lucide-react"
 import { useState } from "react"
 
+import { appRuntime, tryClientPromise } from "@/lib/atom-runtime"
 import { useSignInContinuation } from "@/lib/auth/use-sign-in-continuation"
-import { runClientEffect, tryClientPromise } from "@/lib/client-runtime"
 
 import { isAuthFormFieldInvalid, useAuthForm } from "./auth-form"
 import { LastUsedBadge } from "./last-login-method/last-used-badge"
@@ -58,6 +60,33 @@ export type SignInProps = {
   socialLayout?: SocialLayout
   socialPosition?: "top" | "bottom"
 }
+
+/**
+ * Signs in with email and password. An unverified email calls
+ * `onEmailNotVerified` instead of failing. Other failures reject with the
+ * original Better Auth error, which the form shows. The sign-in finishes even
+ * when the form unmounts.
+ */
+const signInEmailAtom = appRuntime
+  .fn(
+    ({
+      onEmailNotVerified,
+      signIn,
+    }: {
+      readonly onEmailNotVerified: () => void
+      readonly signIn: () => Promise<unknown>
+    }) =>
+      tryClientPromise("Sign in", signIn).pipe(
+        Effect.asVoid,
+        Effect.catchIf(
+          (error) => getAuthErrorCode(error.cause) === "EMAIL_NOT_VERIFIED",
+          () => Effect.sync(onEmailNotVerified)
+        ),
+        // The form shows the original Better Auth error, so reject with it.
+        Effect.catch((error) => Effect.die(error.cause))
+      )
+  )
+  .pipe(Atom.keepAlive)
 
 /**
  * Render the sign-in form UI with email/password, magic link, and social provider options.
@@ -87,6 +116,7 @@ export function SignIn({
 
   const { fetchOptions, resetFetchOptions } = useFetchOptions()
   const continueSignIn = useSignInContinuation()
+  const submitSignIn = useAtomSet(signInEmailAtom, { mode: "promise" })
 
   const { mutateAsync: signInEmail, isPending: signInEmailPending } =
     useSignInEmail(authClient, {
@@ -114,8 +144,17 @@ export function SignIn({
     defaultValues: { email: "", password: "", rememberMe: false },
     onSubmit: ({ value }) => {
       const email = value.email.trim()
-      return runClientEffect(
-        tryClientPromise("Sign in", () =>
+      return submitSignIn({
+        onEmailNotVerified: () => {
+          sessionStorage.setItem("better-auth-ui.verify-email", email)
+          navigate({
+            to: getAuthLinkURL(
+              `${basePaths.auth}/${viewPaths.auth.verifyEmail}`,
+              redirectTo
+            ),
+          })
+        },
+        signIn: () =>
           signInEmail({
             email,
             password: value.password,
@@ -123,26 +162,8 @@ export function SignIn({
               ? { rememberMe: value.rememberMe }
               : {}),
             fetchOptions,
-          })
-        ).pipe(
-          Effect.asVoid,
-          Effect.catchIf(
-            (error) => getAuthErrorCode(error.cause) === "EMAIL_NOT_VERIFIED",
-            () =>
-              Effect.sync(() => {
-                sessionStorage.setItem("better-auth-ui.verify-email", email)
-                navigate({
-                  to: getAuthLinkURL(
-                    `${basePaths.auth}/${viewPaths.auth.verifyEmail}`,
-                    redirectTo
-                  ),
-                })
-              })
-          ),
-          // The form shows the original Better Auth error, so reject with it.
-          Effect.catch((error) => Effect.die(error.cause))
-        )
-      )
+          }),
+      })
     },
   })
 

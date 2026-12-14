@@ -15,6 +15,7 @@ import {
   useFetchOptions,
   useSignUpEmail,
 } from "@better-auth-ui/react"
+import { useAtomSet } from "@effect/atom-react"
 import { useIsMutating } from "@tanstack/react-query"
 import {
   Card,
@@ -38,20 +39,20 @@ import {
   InputGroupInput,
 } from "@workspace/ui/components/input-group"
 import { cn } from "cn"
-import { Effect } from "effect"
 import { Eye, EyeOff } from "lucide-react"
 import { useMemo, useState } from "react"
-
-import { runClientEffect } from "@/lib/client-runtime"
 
 import {
   getAuthAdditionalFieldValidators,
   isAuthFormFieldInvalid,
+  makeAuthMutationAtom,
   useAuthForm,
 } from "./auth-form"
 import { PasswordStrengthMeter } from "./password-strength-meter"
 import { ProviderButtons } from "./provider-buttons"
 import type { SocialLayout } from "./provider-buttons"
+
+const signUpAtom = makeAuthMutationAtom()
 
 export type SignUpProps = {
   className?: string
@@ -149,6 +150,7 @@ export function SignUp({
     () => additionalFields?.filter((field) => field.signUp) ?? [],
     [additionalFields]
   )
+  const submitSignUp = useAtomSet(signUpAtom, { mode: "promise" })
   const form = useAuthForm({
     defaultValues: {
       additionalFields: getAdditionalFieldDefaultValues(signUpFields),
@@ -158,9 +160,8 @@ export function SignUp({
       password: "",
     },
     onSubmit: ({ value }) =>
-      // The mutation reports the error through its configured handler.
-      runClientEffect(
-        Effect.tryPromise(() =>
+      submitSignUp({
+        mutate: () =>
           signUpEmail({
             name: emailAndPassword.name === false ? "" : value.name,
             email: value.email.trim(),
@@ -171,9 +172,8 @@ export function SignUp({
             ),
             callbackURL: getAuthCallbackURL(baseURL, redirectTo),
             fetchOptions,
-          })
-        ).pipe(Effect.ignore)
-      ),
+          }),
+      }),
   })
 
   const showSeparator =
