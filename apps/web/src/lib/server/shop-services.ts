@@ -33,6 +33,14 @@ export class ShopInputError extends Schema.TaggedError<
   message: Schema.String,
 }) {}
 
+/** The only failure that leaves the shop runtime. It carries a public message and nothing else. */
+export class PublicShopError extends Schema.TaggedError<
+  PublicShopError,
+  { readonly brand: unique symbol }
+>()("PublicShopError", {
+  message: Schema.String,
+}) {}
+
 export class ShopSettings extends Context.Service<
   ShopSettings,
   {

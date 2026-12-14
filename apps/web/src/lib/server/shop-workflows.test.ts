@@ -77,7 +77,7 @@ effectTest(
     const original = fixture.enderdash.snapshot
     let checkouts = 0
     const checkout = fixture.stripe.checkout
-    fixture.enderdash.snapshot = unavailableEnderdash
+    fixture.enderdash.snapshot = () => unavailableEnderdash
     fixture.stripe.checkout = () => {
       checkouts++
       return Effect.succeed({ url: "https://unexpected.example" })

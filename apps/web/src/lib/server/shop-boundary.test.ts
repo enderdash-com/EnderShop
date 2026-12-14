@@ -27,6 +27,8 @@ effectTest(
         error.message,
         "Shop storage is unavailable. Try again shortly."
       )
+      // TanStack's server function serializer only keeps the message of Error instances.
+      assert.ok(error instanceof Error)
       assert.equal(structuredClone(error).cause, undefined)
       // TanStack's serializer reads non-enumerable own properties too.
       assert.equal(exposes(error, "private credentials"), false)
