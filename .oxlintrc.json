@@ -163,6 +163,22 @@
       }
     },
     {
+      // .oxlint-effect.json leaves tests, tool configs and generated code out of the Effect
+      // migration, and each test runs its own program.
+      "files": [
+        "**/*.d.ts",
+        "**/*.gen.ts",
+        "**/generated/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/__tests__/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/*.config.*"
+      ],
+      "rules": { "eslint/no-restricted-properties": "off" }
+    },
+    {
       "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         // Each test runs its own Effect program, so providing layers there is an entry point.
@@ -567,6 +583,22 @@
     "effecttsgo/global-fetch": "error",
     "effecttsgo/global-timers": "error",
     "effecttsgo/process-env": "error",
+    // Matches .oxlint-effect.json, so runtime calls need a line exception that names the boundary.
+    "eslint/no-restricted-properties": [
+      "error",
+      { "object": "Effect", "property": "runPromise" },
+      { "object": "Effect", "property": "runPromiseExit" },
+      { "object": "Effect", "property": "runPromiseWith" },
+      { "object": "Effect", "property": "runSync" },
+      { "object": "Effect", "property": "runFork" },
+      { "object": "Effect", "property": "runSyncExit" },
+      { "object": "Effect", "property": "runCallback" },
+      { "object": "Effect", "property": "runForkWith" },
+      { "object": "Effect", "property": "runSyncWith" },
+      { "object": "Effect", "property": "runPromiseExitWith" },
+      { "object": "Effect", "property": "runSyncExitWith" },
+      { "object": "Effect", "property": "runCallbackWith" }
+    ],
     "eslint/no-template-curly-in-string": "error",
     "typescript/no-empty-object-type": "error",
     "typescript/no-empty-interface": "error",

@@ -40,6 +40,7 @@ export function runShopEffect<TValue, TError>(
   program: Effect.Effect<TValue, TError, ShopServices>,
   signal?: AbortSignal
 ): Promise<TValue> {
+  // oxlint-disable-next-line eslint/no-restricted-properties -- TanStack server functions, the Stripe webhook route and Better Auth hooks are not Effect-aware and take a Promise
   return Effect.runPromise(
     publicShopEffect(program).pipe(Effect.provide(shopLayer)),
     { signal }
