@@ -479,6 +479,48 @@ for (const phase of ["headers", "body"]) {
   })
 }
 
+test("a response that arrives after the deadline is closed and reported as uncertain", async () => {
+  let start!: () => void
+  const started = new Promise<void>((resolve) => {
+    start = resolve
+  })
+  let respond!: (response: Response) => void
+  let bodyClosed = false
+  // The fetcher ignores the abort signal, like a transport that answers late.
+  const gateway = makeEnderdashGateway(
+    () =>
+      new Promise<Response>((resolve) => {
+        respond = resolve
+        start()
+      })
+  )
+  const program = Effect.gen(function* () {
+    const fiber = yield* gateway
+      .execute(command)
+      .pipe(Effect.result, Effect.forkChild)
+    yield* Effect.promise(() => started)
+    yield* TestClock.adjust("10 seconds")
+    respond(
+      new Response(
+        new ReadableStream({
+          cancel() {
+            bodyClosed = true
+          },
+        })
+      )
+    )
+    const outcome = yield* Fiber.join(fiber)
+    assert.ok(Result.isFailure(outcome))
+    assert.equal(outcome.failure._tag, "EnderdashError")
+    assert.equal(outcome.failure.reason, "transport")
+    assert.equal(outcome.failure.uncertain, true)
+  })
+  await Effect.runPromise(
+    program.pipe(Effect.provide([settings, TestClock.layer()]))
+  )
+  assert.equal(bodyClosed, true)
+})
+
 test("an empty successful command response remains an uncertain response failure", async () => {
   let attempts = 0
   const gateway = makeEnderdashGateway(() => {

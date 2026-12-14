@@ -46,10 +46,13 @@ import { Switch } from "@workspace/ui/components/switch"
 import { Textarea } from "@workspace/ui/components/textarea"
 import { cn } from "cn"
 import { format } from "date-fns"
+import { Console, DateTime, Option } from "effect"
 import { CalendarIcon, Check, ChevronDownIcon, Copy } from "lucide-react"
 import { useRef, useState } from "react"
 import type { ComponentType } from "react"
 import { toast } from "sonner"
+
+import { startClientEffect } from "@/lib/client-runtime"
 
 export type AdditionalFieldProps = {
   name: string
@@ -73,10 +76,32 @@ function valueToString(value: AdditionalFieldFormValue) {
 function toDate(value: unknown): Date | undefined {
   if (value instanceof Date) return value
   if (typeof value === "string") {
-    const parsed = new Date(value)
-    return Number.isNaN(parsed.getTime()) ? undefined : parsed
+    return Option.getOrUndefined(
+      Option.map(DateTime.make(value), DateTime.toDateUtc)
+    )
   }
   return undefined
+}
+
+/**
+ * Returns `date` with its local wall-clock time set from an `HH:mm:ss` string.
+ * Missing parts are zero.
+ */
+function withLocalTime(date: Date, time: string) {
+  const [hours = "0", minutes = "0", seconds = "0"] = time.trim()
+    ? time.split(":")
+    : []
+  return DateTime.toDateUtc(
+    DateTime.setParts(
+      DateTime.makeZonedUnsafe(date, { timeZone: DateTime.zoneMakeLocal() }),
+      {
+        hour: Number(hours),
+        minute: Number(minutes),
+        second: Number(seconds),
+        millisecond: 0,
+      }
+    )
+  )
 }
 
 /** Format a Date as `HH:mm:ss` for an `<input type="time">`. */
@@ -100,16 +125,16 @@ function CopyButton({
   const { localization } = useAuth()
   const { copied, copy } = useCopyToClipboard({
     onError: (error) => {
-      console.error("[Better Auth UI] Copy failed", error)
+      startClientEffect(Console.error("[Better Auth UI] Copy failed", error))
       toast.error(localization.errors.copyFailed)
     },
   })
 
-  async function handleCopy() {
+  function handleCopy() {
     const value = getValue()
     if (!value) return
 
-    await copy(value)
+    void copy(value)
   }
 
   return (
@@ -624,24 +649,9 @@ function DateInput({
               {...(date === undefined ? {} : { defaultMonth: date })}
               captionLayout="dropdown"
               onSelect={(value) => {
-                if (!value) {
-                  onChange(null)
-                } else {
-                  const nextValue = new Date(value)
-                  if (isDateTime && time.trim()) {
-                    const [hours = "0", minutes = "0", seconds = "0"] =
-                      time.split(":")
-                    nextValue.setHours(
-                      Number(hours),
-                      Number(minutes),
-                      Number(seconds),
-                      0
-                    )
-                  } else {
-                    nextValue.setHours(0, 0, 0, 0)
-                  }
-                  onChange(nextValue)
-                }
+                onChange(
+                  value ? withLocalTime(value, isDateTime ? time : "") : null
+                )
                 if (!isDateTime) setOpen(false)
               }}
             />
@@ -663,16 +673,7 @@ function DateInput({
                 const nextTime = event.target.value
                 setTime(nextTime)
                 if (!date) return
-                const nextValue = new Date(date)
-                const [hours = "0", minutes = "0", seconds = "0"] =
-                  nextTime.split(":")
-                nextValue.setHours(
-                  Number(hours),
-                  Number(minutes),
-                  Number(seconds),
-                  0
-                )
-                onChange(nextValue)
+                onChange(withLocalTime(date, nextTime))
               }}
               disabled={isPending || field.readOnly}
               className="appearance-none bg-background [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"

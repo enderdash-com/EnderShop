@@ -10,12 +10,18 @@ import {
 import { Field, FieldLabel } from "@workspace/ui/components/field"
 import { Spinner } from "@workspace/ui/components/spinner"
 import { cn } from "cn"
+import { Console, Effect } from "effect"
 import { Trash2, Upload } from "lucide-react"
 import { useRef, useState } from "react"
 import type { ChangeEvent } from "react"
 import { toast } from "sonner"
 
 import { UserAvatar } from "@/components/auth/user/user-avatar"
+import {
+  ClientOperationError,
+  runClientEffect,
+  tryClientPromise,
+} from "@/lib/client-runtime"
 
 export type ChangeAvatarProps = {
   className?: string
@@ -34,7 +40,7 @@ export function ChangeAvatar({ className }: ChangeAvatarProps) {
 
   const isPending = updatePending || isUploading || isDeleting
 
-  async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
 
@@ -42,45 +48,81 @@ export function ChangeAvatar({ className }: ChangeAvatarProps) {
 
     setIsUploading(true)
 
-    try {
-      const resized = await avatar.resize(file, avatar.size, avatar.extension)
+    void runClientEffect(
+      Effect.gen(function* () {
+        const resized = yield* tryClientPromise("Avatar resize", () =>
+          avatar.resize(file, avatar.size, avatar.extension)
+        )
+        const upload = avatar.upload
+        const uploaded = upload
+          ? yield* tryClientPromise("Avatar upload", () => upload(resized))
+          : undefined
+        const image =
+          uploaded ||
+          (yield* tryClientPromise("Avatar encoding", () =>
+            fileToAvatarDataUrl(resized)
+          ))
 
-      const image =
-        (await avatar.upload?.(resized)) || (await fileToAvatarDataUrl(resized))
-
-      updateUser(
-        { image },
-        {
-          onSuccess: () =>
-            toast.success(localization.settings.avatarChangedSuccess),
-        }
+        yield* Effect.try({
+          try: () => {
+            updateUser(
+              { image },
+              {
+                onSuccess: () =>
+                  toast.success(localization.settings.avatarChangedSuccess),
+              }
+            )
+          },
+          catch: (cause) =>
+            ClientOperationError.make({ operation: "Avatar update", cause }),
+        })
+      }).pipe(
+        Effect.catch((error) =>
+          Console.error(
+            "[Better Auth UI] Image operation failed",
+            error.cause
+          ).pipe(
+            Effect.andThen(
+              Effect.sync(() => {
+                toast.error(localization.errors.imageUploadFailed)
+              })
+            )
+          )
+        ),
+        Effect.andThen(
+          Effect.sync(() => {
+            setIsUploading(false)
+          })
+        )
       )
-    } catch (error) {
-      console.error("[Better Auth UI] Image operation failed", error)
-      toast.error(localization.errors.imageUploadFailed)
-    }
-
-    setIsUploading(false)
+    )
   }
 
-  async function handleDelete() {
+  function handleDelete() {
     const currentImage = session?.user.image
 
     updateUser(
       { image: null },
       {
-        onSuccess: async () => {
-          if (currentImage) {
-            setIsDeleting(true)
-            try {
-              await avatar.delete?.(currentImage)
-            } finally {
-              setIsDeleting(false)
-            }
-          }
+        onSuccess: () =>
+          runClientEffect(
+            Effect.gen(function* () {
+              if (currentImage) {
+                setIsDeleting(true)
+                yield* tryClientPromise("Avatar deletion", () =>
+                  Promise.resolve(avatar.delete?.(currentImage))
+                ).pipe(
+                  Effect.ensuring(
+                    Effect.sync(() => {
+                      setIsDeleting(false)
+                    })
+                  )
+                )
+              }
 
-          toast.success(localization.settings.avatarDeletedSuccess)
-        },
+              toast.success(localization.settings.avatarDeletedSuccess)
+            })
+          ),
       }
     )
   }

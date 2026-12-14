@@ -1,4 +1,5 @@
 import { Effect, Layer } from "effect"
+import { SecureRandom } from "effect/crypto"
 
 import { getDb } from "./db"
 import { EnderdashGateway, makeEnderdashGateway } from "./enderdash"
@@ -17,6 +18,7 @@ export type ShopServices =
   | ShopSettings
   | EnderdashGateway
   | StripeGateway
+  | SecureRandom.SecureRandom
 
 // Values resolve request bindings only when an operation needs them. Reading a
 // profile must not require a Stripe key or Enderdash credentials.
@@ -30,7 +32,8 @@ const shopLayer = Layer.mergeAll(
       }),
   }),
   Layer.succeed(EnderdashGateway, makeEnderdashGateway()),
-  Layer.succeed(StripeGateway, stripeGateway)
+  Layer.succeed(StripeGateway, stripeGateway),
+  SecureRandom.layerWebCrypto
 )
 
 export function runShopEffect<TValue, TError>(

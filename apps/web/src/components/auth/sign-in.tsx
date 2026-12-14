@@ -40,10 +40,12 @@ import {
   InputGroupInput,
 } from "@workspace/ui/components/input-group"
 import { cn } from "cn"
+import { Effect } from "effect"
 import { Eye, EyeOff } from "lucide-react"
 import { useState } from "react"
 
 import { useSignInContinuation } from "@/lib/auth/use-sign-in-continuation"
+import { runClientEffect, tryClientPromise } from "@/lib/client-runtime"
 
 import { isAuthFormFieldInvalid, useAuthForm } from "./auth-form"
 import { LastUsedBadge } from "./last-login-method/last-used-badge"
@@ -110,28 +112,37 @@ export function SignIn({
   const [isPasswordVisible, setIsPasswordVisible] = useState(false)
   const form = useAuthForm({
     defaultValues: { email: "", password: "", rememberMe: false },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       const email = value.email.trim()
-      try {
-        await signInEmail({
-          email,
-          password: value.password,
-          ...(emailAndPassword.rememberMe
-            ? { rememberMe: value.rememberMe }
-            : {}),
-          fetchOptions,
-        })
-      } catch (error) {
-        if (getAuthErrorCode(error) !== "EMAIL_NOT_VERIFIED") throw error
-
-        sessionStorage.setItem("better-auth-ui.verify-email", email)
-        navigate({
-          to: getAuthLinkURL(
-            `${basePaths.auth}/${viewPaths.auth.verifyEmail}`,
-            redirectTo
+      return runClientEffect(
+        tryClientPromise("Sign in", () =>
+          signInEmail({
+            email,
+            password: value.password,
+            ...(emailAndPassword.rememberMe
+              ? { rememberMe: value.rememberMe }
+              : {}),
+            fetchOptions,
+          })
+        ).pipe(
+          Effect.asVoid,
+          Effect.catchIf(
+            (error) => getAuthErrorCode(error.cause) === "EMAIL_NOT_VERIFIED",
+            () =>
+              Effect.sync(() => {
+                sessionStorage.setItem("better-auth-ui.verify-email", email)
+                navigate({
+                  to: getAuthLinkURL(
+                    `${basePaths.auth}/${viewPaths.auth.verifyEmail}`,
+                    redirectTo
+                  ),
+                })
+              })
           ),
-        })
-      }
+          // The form shows the original Better Auth error, so reject with it.
+          Effect.catch((error) => Effect.die(error.cause))
+        )
+      )
     },
   })
 

@@ -142,9 +142,11 @@ export function makeEnderdashGateway(
               const body = yield* encodeRequestBody(input).pipe(
                 Effect.mapError(failure)
               )
+              // The promise itself closes a response that arrives after an
+              // abort, because an interrupted fiber no longer observes it.
               const result = yield* Effect.tryPromise({
-                try: async () => {
-                  const fetched = await fetcher(
+                try: () =>
+                  fetcher(
                     `${baseUrl.replace(/\/$/u, "")}/api/http/servers/${operation}`,
                     {
                       method: "POST",
@@ -155,13 +157,16 @@ export function makeEnderdashGateway(
                       body,
                       signal: controller.signal,
                     }
-                  )
-                  if (controller.signal.aborted) {
-                    await fetched.body?.cancel().catch(() => {})
-                    controller.signal.throwIfAborted()
-                  }
-                  return fetched
-                },
+                  ).then((fetched) =>
+                    controller.signal.aborted
+                      ? Promise.resolve(fetched.body?.cancel())
+                          .catch(() => {})
+                          .then(() => {
+                            controller.signal.throwIfAborted()
+                            return fetched
+                          })
+                      : fetched
+                  ),
                 catch: failure,
               })
               return yield* Effect.acquireUseRelease(

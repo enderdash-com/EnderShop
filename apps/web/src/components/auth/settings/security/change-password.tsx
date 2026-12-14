@@ -31,9 +31,12 @@ import {
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { Spinner } from "@workspace/ui/components/spinner"
 import { cn } from "cn"
+import { Effect } from "effect"
 import { Eye, EyeOff } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+
+import { runClientEffect } from "@/lib/client-runtime"
 
 import { isAuthFormFieldInvalid, useAuthForm } from "../../auth-form"
 import { OpenEmailButton } from "../../open-email-button"
@@ -236,17 +239,17 @@ function ChangePasswordForm({
       currentPassword: "",
       newPassword: "",
     },
-    onSubmit: async ({ value }) => {
-      try {
-        await changePassword({
-          currentPassword: value.currentPassword,
-          newPassword: value.newPassword,
-          revokeOtherSessions: true,
-        })
-      } catch {
-        // The mutation reports the error through its configured handler.
-      }
-    },
+    onSubmit: ({ value }) =>
+      // The mutation reports the error through its configured handler.
+      runClientEffect(
+        Effect.tryPromise(() =>
+          changePassword({
+            currentPassword: value.currentPassword,
+            newPassword: value.newPassword,
+            revokeOtherSessions: true,
+          })
+        ).pipe(Effect.ignore)
+      ),
   })
 
   return (

@@ -1,20 +1,3 @@
 {
-  "apps/web/src/components/auth/additional-field.tsx#async-function": 1,
-  "apps/web/src/components/auth/additional-field.tsx#global-console": 1,
-  "apps/web/src/components/auth/additional-field.tsx#global-date": 3,
-  "apps/web/src/components/auth/auth-form.tsx#async-function": 2,
-  "apps/web/src/components/auth/error-toaster.tsx#global-console": 2,
-  "apps/web/src/components/auth/reset-password.tsx#async-function": 1,
-  "apps/web/src/components/auth/settings/account/change-avatar.tsx#async-function": 3,
-  "apps/web/src/components/auth/settings/account/change-avatar.tsx#global-console": 1,
-  "apps/web/src/components/auth/settings/security/change-password.tsx#async-function": 1,
-  "apps/web/src/components/auth/settings/security/linked-account.tsx#global-console": 1,
-  "apps/web/src/components/auth/sign-in.tsx#async-function": 1,
-  "apps/web/src/components/auth/sign-up.tsx#async-function": 1,
-  "apps/web/src/components/auth/verify-email.tsx#global-timers": 1,
-  "apps/web/src/components/site-footer.tsx#global-date": 1,
-  "apps/web/src/lib/server/auth.ts#crypto-random-uuid": 2,
-  "apps/web/src/lib/server/enderdash.ts#async-function": 1,
-  "apps/web/src/lib/server/shop-runtime.ts#runtime-execution": 1,
-  "apps/web/src/lib/server/shop-test-fixture.ts#node-builtin-import": 1
+  "apps/web/src/lib/server/shop-runtime.ts#runtime-execution": 1
 }

@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm"
 import { Effect, Exit } from "effect"
 
 import type { EnderdashGateway } from "./enderdash"
+import { shopFixture, unavailableEnderdash } from "./fixtures/shop-fixture"
 import { customerProfile } from "./schema"
 import {
   ShopDatabase,
@@ -12,7 +13,6 @@ import {
   makeShopDatabase,
 } from "./shop-services"
 import type { ShopSettings } from "./shop-services"
-import { shopFixture, unavailableEnderdash } from "./shop-test-fixture"
 import {
   beginShopCheckout,
   loadShopState,

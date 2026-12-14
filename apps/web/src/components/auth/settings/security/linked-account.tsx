@@ -34,8 +34,11 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 import { Spinner } from "@workspace/ui/components/spinner"
 import type { Account } from "better-auth"
 import { cn } from "cn"
+import { Console } from "effect"
 import { Link2, Link2Off, Plug } from "lucide-react"
 import { toast } from "sonner"
+
+import { startClientEffect } from "@/lib/client-runtime"
 
 import { ReauthenticationAction } from "../../reauthentication"
 
@@ -75,7 +78,7 @@ export function LinkedAccount({
       if (!isReauthenticationRequiredError(error)) {
         const message = getAuthErrorMessage(error, localization)
         if (message) {
-          console.error("[Better Auth UI]", error)
+          startClientEffect(Console.error("[Better Auth UI]", error))
           toast.error(message)
         }
       }

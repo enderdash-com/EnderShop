@@ -10,8 +10,11 @@ import {
 import { FieldDescription } from "@workspace/ui/components/field"
 import { Spinner } from "@workspace/ui/components/spinner"
 import { cn } from "cn"
+import { Effect } from "effect"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+
+import { startClientEffect } from "@/lib/client-runtime"
 
 import { OpenEmailButton } from "./open-email-button"
 import { useIsHydrated } from "./use-is-hydrated"
@@ -59,11 +62,16 @@ export function VerifyEmail({ className }: VerifyEmailProps) {
   useEffect(() => {
     if (cooldown <= 0 || !email) return
 
-    const interval = setInterval(() => {
-      setCooldown((current) => (current > 0 ? current - 1 : 0))
-    }, 1000)
-
-    return () => clearInterval(interval)
+    return startClientEffect(
+      Effect.sleep("1 second").pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            setCooldown((current) => (current > 0 ? current - 1 : 0))
+          })
+        ),
+        Effect.forever
+      )
+    )
   }, [cooldown, email])
 
   const { mutate: sendVerificationEmail, isPending } = useSendVerificationEmail(

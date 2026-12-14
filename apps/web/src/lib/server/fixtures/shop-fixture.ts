@@ -3,15 +3,16 @@ import { readFile } from "node:fs/promises"
 import { drizzle } from "drizzle-orm/d1"
 import { Clock, Effect, Layer, Random, Schema } from "effect"
 import type { Context } from "effect"
+import { SecureRandom } from "effect/crypto"
 import { Miniflare } from "miniflare"
 import { Stripe } from "stripe"
 
-import { EnderdashError, EnderdashGateway } from "./enderdash"
-import * as schema from "./schema"
-import { ShopDatabase, ShopSettings, makeShopDatabase } from "./shop-services"
-import { ShopSession } from "./shop-workflows"
-import type { ShopUser } from "./shop-workflows"
-import { StripeGateway } from "./stripe-gateway"
+import { EnderdashError, EnderdashGateway } from "../enderdash"
+import * as schema from "../schema"
+import { ShopDatabase, ShopSettings, makeShopDatabase } from "../shop-services"
+import { ShopSession } from "../shop-workflows"
+import type { ShopUser } from "../shop-workflows"
+import { StripeGateway } from "../stripe-gateway"
 
 type Mutable<T> = { -readonly [P in keyof T]: T[P] }
 
@@ -45,7 +46,10 @@ export const shopFixture = Effect.fn("shopFixture")(function* () {
   const d1 = yield* Effect.promise(() => worker.getD1Database("DB"))
   const migration = yield* Effect.promise(() =>
     readFile(
-      new URL("../../../drizzle/0000_opposite_lorna_dane.sql", import.meta.url),
+      new URL(
+        "../../../../drizzle/0000_opposite_lorna_dane.sql",
+        import.meta.url
+      ),
       "utf8"
     )
   )
@@ -107,7 +111,8 @@ export const shopFixture = Effect.fn("shopFixture")(function* () {
       Layer.succeed(ShopSettings, settings),
       Layer.succeed(EnderdashGateway, enderdash),
       Layer.succeed(StripeGateway, stripe),
-      Layer.succeed(ShopSession, { current: Effect.succeed(user) })
+      Layer.succeed(ShopSession, { current: Effect.succeed(user) }),
+      SecureRandom.layerWebCrypto
     )
   const addUser = (id: string) =>
     Effect.promise(() =>

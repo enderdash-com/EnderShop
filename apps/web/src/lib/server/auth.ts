@@ -2,6 +2,8 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter"
 import { betterAuth } from "better-auth"
 import { anonymous } from "better-auth/plugins"
 import { tanstackStartCookies } from "better-auth/tanstack-start"
+import { Effect } from "effect"
+import { SecureRandom } from "effect/crypto"
 
 import { getDb } from "@/lib/server/db"
 import { schema } from "@/lib/server/schema"
@@ -9,6 +11,8 @@ import { reassignAnonymousUserData } from "@/lib/server/store"
 import { requireStringEnv } from "@/lib/server/worker-env"
 
 import { runShopEffect } from "./shop-runtime"
+
+const guestUuid = SecureRandom.SecureRandom.use((random) => random.uuidV4())
 
 function getBaseUrl() {
   return requireStringEnv("BETTER_AUTH_URL")
@@ -40,9 +44,16 @@ export const auth = betterAuth({
   },
   plugins: [
     anonymous({
-      generateName: () => `Guest ${crypto.randomUUID().slice(0, 8)}`,
+      generateName: () =>
+        runShopEffect(
+          guestUuid.pipe(Effect.map((uuid) => `Guest ${uuid.slice(0, 8)}`))
+        ),
       generateRandomEmail: () =>
-        `guest-${crypto.randomUUID()}@guest.endershop.local`,
+        runShopEffect(
+          guestUuid.pipe(
+            Effect.map((uuid) => `guest-${uuid}@guest.endershop.local`)
+          )
+        ),
       onLinkAccount: ({ anonymousUser, newUser }) =>
         runShopEffect(
           reassignAnonymousUserData({

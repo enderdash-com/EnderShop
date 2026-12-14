@@ -27,9 +27,12 @@ import {
   InputGroupInput,
 } from "@workspace/ui/components/input-group"
 import { cn } from "cn"
+import { Effect } from "effect"
 import { Eye, EyeOff } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+
+import { runClientEffect } from "@/lib/client-runtime"
 
 import { isAuthFormFieldInvalid, useAuthForm } from "./auth-form"
 import { PasswordStrengthMeter } from "./password-strength-meter"
@@ -95,22 +98,24 @@ export function ResetPassword({ className }: ResetPasswordProps) {
 
   const form = useAuthForm({
     defaultValues: { confirmPassword: "", password: "" },
-    onSubmit: async ({ value }) => {
-      const searchParams = new URLSearchParams(window.location.search)
-      const token = searchParams.get("token") as string
+    onSubmit: ({ value }) =>
+      runClientEffect(
+        Effect.gen(function* () {
+          const searchParams = new URLSearchParams(window.location.search)
+          const token = searchParams.get("token") as string
 
-      if (!token) {
-        toast.error(localization.auth.invalidResetPasswordToken)
-        navigate({ to: signInURL })
-        return
-      }
+          if (!token) {
+            toast.error(localization.auth.invalidResetPasswordToken)
+            navigate({ to: signInURL })
+            return
+          }
 
-      try {
-        await resetPassword({ token, newPassword: value.password })
-      } catch {
-        // The mutation reports the error through its configured handler.
-      }
-    },
+          // The mutation reports the error through its configured handler.
+          yield* Effect.tryPromise(() =>
+            resetPassword({ token, newPassword: value.password })
+          ).pipe(Effect.ignore)
+        })
+      ),
   })
 
   return (

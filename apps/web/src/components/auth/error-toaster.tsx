@@ -13,8 +13,11 @@ import {
   matchQuery,
   useQueryClient,
 } from "@tanstack/react-query"
+import { Console } from "effect"
 import { useEffect } from "react"
 import { toast } from "sonner"
+
+import { startClientEffect } from "@/lib/client-runtime"
 
 export function ErrorToaster() {
   const { localization } = useAuth()
@@ -33,7 +36,7 @@ export function ErrorToaster() {
       if (getAuthErrorCode(error) === "EMAIL_NOT_VERIFIED") return
       const message = getAuthErrorMessage(error, localization)
       if (message) {
-        console.error("[Better Auth UI]", error)
+        startClientEffect(Console.error("[Better Auth UI]", error))
         toast.error(message)
       }
     }
@@ -76,7 +79,7 @@ export function ErrorToaster() {
         mutation.options.mutationKey
       )
       if (message) {
-        console.error("[Better Auth UI]", error)
+        startClientEffect(Console.error("[Better Auth UI]", error))
         toast.error(message)
       }
     }

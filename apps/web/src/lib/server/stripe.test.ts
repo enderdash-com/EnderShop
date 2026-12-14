@@ -5,6 +5,11 @@ import { eq } from "drizzle-orm"
 import { Effect, Exit, Result, Schema } from "effect"
 
 import { EnderdashError } from "./enderdash"
+import {
+  checkoutEvent,
+  shopFixture,
+  stripeEvent,
+} from "./fixtures/shop-fixture"
 import { stripeEvent as stripeEventTable } from "./schema"
 import type { ShopServices } from "./shop-runtime"
 import {
@@ -13,7 +18,6 @@ import {
   ShopSettings,
   ShopStoreError,
 } from "./shop-services"
-import { checkoutEvent, shopFixture, stripeEvent } from "./shop-test-fixture"
 import { getCustomerProfile } from "./store"
 import { handleStripeWebhook, processStripeEvent } from "./stripe"
 import { StripeGateway, stripeGateway } from "./stripe-gateway"

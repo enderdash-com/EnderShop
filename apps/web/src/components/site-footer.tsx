@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router"
+import { DateTime } from "effect"
 
 import { LogoMark } from "@/components/logo"
 
@@ -10,9 +11,8 @@ export function SiteFooter() {
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <LogoMark className="size-4" />
             <span className="tracking-wide">
-              {/* oxlint-disable-next-line react/purity -- the copyright year only needs the render-time date */}
-              &copy; {new Date().getFullYear()} EnderShop. All ranks delivered
-              automatically.
+              &copy; {DateTime.getPart(DateTime.nowUnsafe(), "year")} EnderShop.
+              All ranks delivered automatically.
             </span>
           </div>
           <nav className="flex flex-wrap items-center gap-5 text-xs tracking-wider text-muted-foreground uppercase">

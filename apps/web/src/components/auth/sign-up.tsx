@@ -38,8 +38,11 @@ import {
   InputGroupInput,
 } from "@workspace/ui/components/input-group"
 import { cn } from "cn"
+import { Effect } from "effect"
 import { Eye, EyeOff } from "lucide-react"
 import { useMemo, useState } from "react"
+
+import { runClientEffect } from "@/lib/client-runtime"
 
 import {
   getAuthAdditionalFieldValidators,
@@ -154,23 +157,23 @@ export function SignUp({
       name: "",
       password: "",
     },
-    onSubmit: async ({ value }) => {
-      try {
-        await signUpEmail({
-          name: emailAndPassword.name === false ? "" : value.name,
-          email: value.email.trim(),
-          password: value.password,
-          ...getAdditionalFieldSubmitValues(
-            signUpFields,
-            value.additionalFields
-          ),
-          callbackURL: getAuthCallbackURL(baseURL, redirectTo),
-          fetchOptions,
-        })
-      } catch {
-        // The mutation reports the error through its configured handler.
-      }
-    },
+    onSubmit: ({ value }) =>
+      // The mutation reports the error through its configured handler.
+      runClientEffect(
+        Effect.tryPromise(() =>
+          signUpEmail({
+            name: emailAndPassword.name === false ? "" : value.name,
+            email: value.email.trim(),
+            password: value.password,
+            ...getAdditionalFieldSubmitValues(
+              signUpFields,
+              value.additionalFields
+            ),
+            callbackURL: getAuthCallbackURL(baseURL, redirectTo),
+            fetchOptions,
+          })
+        ).pipe(Effect.ignore)
+      ),
   })
 
   const showSeparator =

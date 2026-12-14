@@ -91,15 +91,10 @@
       "rules": { "effecttsgo/global-date": "off" }
     },
     {
-      // Better Auth calls these synchronous ID callbacks outside the shop runtime.
-      "files": ["apps/web/src/lib/server/auth.ts"],
-      "rules": { "effecttsgo/crypto-random-uuid": "off" }
-    },
-    {
       // Tests exercise native JSON and wall-clock behavior at provider boundaries.
       "files": [
         "apps/web/src/lib/server/**/*.test.ts",
-        "apps/web/src/lib/server/shop-test-fixture.ts"
+        "apps/web/src/lib/server/fixtures/**"
       ],
       "rules": {
         "effecttsgo/crypto-random-uuid": "off",
@@ -124,6 +119,7 @@
     {
       // Oxlint mistakes Schema.TaggedError class factories for thrown errors.
       "files": [
+        "apps/web/src/lib/client-runtime.ts",
         "apps/web/src/lib/server/enderdash.ts",
         "apps/web/src/lib/server/fulfillment.ts",
         "apps/web/src/lib/server/shop-services.ts",

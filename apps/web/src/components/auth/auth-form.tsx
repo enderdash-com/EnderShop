@@ -22,8 +22,11 @@ import {
 } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { Spinner } from "@workspace/ui/components/spinner"
+import { Effect } from "effect"
 import { useRef } from "react"
 import type { ComponentProps, FormEvent, ReactNode } from "react"
+
+import { runClientEffect, tryClientPromise } from "@/lib/client-runtime"
 
 import { AdditionalField } from "./additional-field"
 import type { AdditionalFieldProps } from "./additional-field"
@@ -108,21 +111,25 @@ export function clearAuthFormFieldServerError(
   })
 }
 
-export async function submitAuthForm(
+export const submitAuthForm = Effect.fn("submitAuthForm")(function* (
   form: AnyFormApi,
   serverErrorMessage = DEFAULT_AUTH_FORM_SERVER_ERROR
 ) {
   clearAuthFormServerError(form)
-  try {
-    await form.handleSubmit()
-    return form.state.isValid
-  } catch (error) {
-    if (!form.state.errorMap.onServer) {
-      setAuthFormServerError(form, error, serverErrorMessage)
-    }
-    return false
-  }
-}
+  return yield* tryClientPromise("Form submission", () =>
+    form.handleSubmit()
+  ).pipe(
+    Effect.map(() => form.state.isValid),
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        if (!form.state.errorMap.onServer) {
+          setAuthFormServerError(form, error.cause, serverErrorMessage)
+        }
+        return false
+      })
+    )
+  )
+})
 
 type AuthFormRootProps = Omit<ComponentProps<"form">, "onSubmit"> & {
   onBeforeSubmit?: () => void
@@ -139,19 +146,27 @@ function AuthFormRoot({
   const form = useFormContext()
   const submittingRef = useRef(false)
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submittingRef.current || form.state.isSubmitting) return
 
     const formElement = event.currentTarget
     onBeforeSubmit?.()
     submittingRef.current = true
-    try {
-      const isValid = await submitAuthForm(form, serverErrorMessage)
-      if (!isValid) focusFirstInvalidAuthFormControl(formElement)
-    } finally {
-      submittingRef.current = false
-    }
+    void runClientEffect(
+      submitAuthForm(form, serverErrorMessage).pipe(
+        Effect.tap((isValid) =>
+          Effect.sync(() => {
+            if (!isValid) focusFirstInvalidAuthFormControl(formElement)
+          })
+        ),
+        Effect.ensuring(
+          Effect.sync(() => {
+            submittingRef.current = false
+          })
+        )
+      )
+    )
   }
 
   return (
