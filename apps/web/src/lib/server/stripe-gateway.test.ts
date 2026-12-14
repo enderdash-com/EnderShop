@@ -1,8 +1,10 @@
+import { expect } from "bun:test"
 import assert from "node:assert/strict"
-import { test } from "node:test"
 
-import { Effect, Exit, Layer } from "effect"
+import { Clock, Effect, Exit, Fiber, Layer } from "effect"
 import { Stripe } from "stripe"
+
+import { effectTest } from "@/tests/effect-test"
 
 import { ShopSettings } from "./shop-services"
 import { makeStripeGateway } from "./stripe-gateway"
@@ -11,157 +13,179 @@ const settings = Layer.succeed(ShopSettings, {
   require: () => Effect.succeed("sk_test"),
 })
 
-const run = <TValue, TError>(
-  program: Effect.Effect<TValue, TError, ShopSettings>
-) => Effect.runPromise(program.pipe(Effect.provide(settings)))
+// Bun's fetch type adds `preconnect`, which the Stripe client never calls.
+const gatewayWith = (
+  handler: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch>
+) => makeStripeGateway(Object.assign(handler, { preconnect: fetch.preconnect }))
 
-test("every Stripe operation retains the pinned API version with SDK 23", async () => {
-  const calls: Array<{ method: string | undefined; path: string }> = []
-  const gateway = makeStripeGateway((url, init) => {
-    assert.equal(
-      new Headers(init?.headers).get("stripe-version"),
-      "2026-03-25.dahlia"
-    )
-    const path = new URL(url instanceof Request ? url.url : url).pathname
-    calls.push({ method: init?.method, path })
-    return Promise.resolve(
-      Response.json({
-        id: "test",
-        url: "https://checkout.example",
-        data: [],
+effectTest(
+  "every Stripe operation retains the pinned API version with SDK 23",
+  () =>
+    Effect.gen(function* () {
+      const calls: Array<{ method: string | undefined; path: string }> = []
+      const gateway = gatewayWith((url, init) => {
+        assert.equal(
+          new Headers(init?.headers).get("stripe-version"),
+          "2026-03-25.dahlia"
+        )
+        const path = new URL(url instanceof Request ? url.url : url).pathname
+        calls.push({ method: init?.method, path })
+        return Promise.resolve(
+          Response.json({
+            id: "test",
+            url: "https://checkout.example",
+            data: [],
+          })
+        )
       })
-    )
-  })
-  await run(gateway.checkout({ mode: "payment" }))
-  await run(gateway.portal({ customer: "cus_test" }))
-  await run(gateway.subscriptions({ customer: "cus_test" }))
-  await run(gateway.cancel("sub_test"))
-  await run(gateway.sessions({ customer: "cus_test" }))
-  assert.deepEqual(calls, [
-    { method: "POST", path: "/v1/checkout/sessions" },
-    { method: "POST", path: "/v1/billing_portal/sessions" },
-    { method: "GET", path: "/v1/subscriptions" },
-    { method: "DELETE", path: "/v1/subscriptions/sub_test" },
-    { method: "GET", path: "/v1/checkout/sessions" },
-  ])
-})
+      yield* gateway.checkout({ mode: "payment" })
+      yield* gateway.portal({ customer: "cus_test" })
+      yield* gateway.subscriptions({ customer: "cus_test" })
+      yield* gateway.cancel("sub_test")
+      yield* gateway.sessions({ customer: "cus_test" })
+      assert.deepEqual(calls, [
+        { method: "POST", path: "/v1/checkout/sessions" },
+        { method: "POST", path: "/v1/billing_portal/sessions" },
+        { method: "GET", path: "/v1/subscriptions" },
+        { method: "DELETE", path: "/v1/subscriptions/sub_test" },
+        { method: "GET", path: "/v1/checkout/sessions" },
+      ])
+    }),
+  { layer: settings }
+)
 
-test("Stripe verifies signed events and rejects tampering and stale signatures", async () => {
-  const secret = "whsec_dependency_validation"
-  const layer = Layer.succeed(ShopSettings, {
-    require: (name) =>
-      Effect.succeed(name === "STRIPE_WEBHOOK_SECRET" ? secret : "sk_test"),
-  })
-  const gateway = makeStripeGateway()
-  const event = {
-    id: "evt_test",
-    type: "checkout.session.completed",
-    api_version: "2026-03-25.dahlia",
-    data: { object: { id: "cs_test" } },
-  }
-  const payload = JSON.stringify(event)
-  const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
-    payload,
-    secret,
-  })
-  const verify = (body: string, header: string) =>
-    Effect.runPromise(gateway.verify(body, header).pipe(Effect.provide(layer)))
-  assert.deepEqual(await verify(payload, signature), event)
-  await assert.rejects(
-    verify(payload.replace("cs_test", "cs_tampered"), signature),
-    { _tag: "WebhookSignatureError" }
-  )
-  const stale = await Stripe.webhooks.generateTestHeaderStringAsync({
-    payload,
-    secret,
-    timestamp: Math.floor(Date.now() / 1000) - 600,
-  })
-  await assert.rejects(verify(payload, stale), {
-    _tag: "WebhookSignatureError",
-  })
-})
-
-test("Stripe does not replay a mutation after a truncated response", async () => {
-  let calls = 0
-  const gateway = makeStripeGateway(() => {
-    calls++
-    const response = new Response(
-      new ReadableStream({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode('{"id":'))
-          controller.error(new Error("synthetic lost acknowledgement"))
-        },
-      }),
-      { headers: { "content-type": "application/json" } }
-    )
-    return Promise.resolve(response)
-  })
-  await assert.rejects(
-    Effect.runPromise(
-      gateway.checkout({ mode: "payment" }).pipe(Effect.provide(settings))
-    ),
-    { _tag: "StripeOperationError", operation: "create-checkout" }
-  )
-  assert.equal(calls, 1)
-})
-
-test("Stripe does not retry a rejected mutation even when the server recommends retry", async () => {
-  let calls = 0
-  const gateway = makeStripeGateway((_url, init) => {
-    calls++
-    assert.equal(init?.method, "POST")
-    return Promise.resolve(
-      Response.json(
-        { error: { message: "temporarily unavailable", type: "api_error" } },
-        { status: 500, headers: { "stripe-should-retry": "true" } }
+effectTest(
+  "Stripe verifies signed events and rejects tampering and stale signatures",
+  () => {
+    const event = {
+      id: "evt_test",
+      type: "checkout.session.completed",
+      api_version: "2026-03-25.dahlia",
+      data: { object: { id: "cs_test" } },
+    }
+    const payload = JSON.stringify(event)
+    return Effect.gen(function* () {
+      const secret = "whsec_dependency_validation"
+      const layer = Layer.succeed(ShopSettings, {
+        require: (name) =>
+          Effect.succeed(name === "STRIPE_WEBHOOK_SECRET" ? secret : "sk_test"),
+      })
+      const gateway = makeStripeGateway()
+      const signature = yield* Effect.promise(() =>
+        Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret })
       )
-    )
-  })
-  await assert.rejects(
-    Effect.runPromise(
-      gateway.checkout({ mode: "payment" }).pipe(Effect.provide(settings))
-    ),
-    {
-      _tag: "StripeOperationError",
-      operation: "create-checkout",
-      message: "Stripe could not complete the request. Try again shortly.",
-    }
-  )
-  assert.equal(calls, 1)
-})
+      const verify = (body: string, header: string) =>
+        gateway.verify(body, header).pipe(Effect.provide(layer))
+      const verified = yield* verify(payload, signature)
+      assert.deepEqual(verified, event)
+      const tampered = yield* Effect.flip(
+        verify(payload.replace("cs_test", "cs_tampered"), signature)
+      )
+      expect(tampered).toMatchObject({ _tag: "WebhookSignatureError" })
+      const now = yield* Clock.currentTimeMillis
+      const stale = yield* Effect.promise(() =>
+        Stripe.webhooks.generateTestHeaderStringAsync({
+          payload,
+          secret,
+          timestamp: Math.floor(now / 1000) - 600,
+        })
+      )
+      const staleFailure = yield* Effect.flip(verify(payload, stale))
+      expect(staleFailure).toMatchObject({ _tag: "WebhookSignatureError" })
+    })
+  }
+)
 
-test("submitted Stripe mutations settle before cancellation returns", async () => {
-  let start!: () => void
-  let finish!: () => void
-  const started = new Promise<void>((resolve) => {
-    start = resolve
-  })
-  const pending = new Promise<Response>((resolve) => {
-    finish = () => {
-      resolve(Response.json({ id: "cs_test", url: "https://checkout.example" }))
-    }
-  })
-  let calls = 0
-  const gateway = makeStripeGateway(async () => {
-    calls++
-    start()
-    return pending
-  })
-  const controller = new AbortController()
-  let settled = false
-  const result = (async () => {
-    const exit = await Effect.runPromiseExit(
-      gateway.checkout({ mode: "payment" }).pipe(Effect.provide(settings)),
-      { signal: controller.signal }
-    )
-    settled = true
-    return exit
-  })()
-  await started
-  controller.abort()
-  await Promise.resolve()
-  assert.equal(settled, false)
-  finish()
-  assert.equal(Exit.isFailure(await result), true)
-  assert.equal(calls, 1)
-})
+effectTest(
+  "Stripe does not replay a mutation after a truncated response",
+  () =>
+    Effect.gen(function* () {
+      let calls = 0
+      const gateway = gatewayWith(() => {
+        calls++
+        const response = new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"id":'))
+              controller.error(new Error("synthetic lost acknowledgement"))
+            },
+          }),
+          { headers: { "content-type": "application/json" } }
+        )
+        return Promise.resolve(response)
+      })
+      const failure = yield* Effect.flip(gateway.checkout({ mode: "payment" }))
+      expect(failure).toMatchObject({
+        _tag: "StripeOperationError",
+        operation: "create-checkout",
+      })
+      assert.equal(calls, 1)
+    }),
+  { layer: settings }
+)
+
+effectTest(
+  "Stripe does not retry a rejected mutation even when the server recommends retry",
+  () =>
+    Effect.gen(function* () {
+      let calls = 0
+      const gateway = gatewayWith((_url, init) => {
+        calls++
+        assert.equal(init?.method, "POST")
+        return Promise.resolve(
+          Response.json(
+            {
+              error: { message: "temporarily unavailable", type: "api_error" },
+            },
+            { status: 500, headers: { "stripe-should-retry": "true" } }
+          )
+        )
+      })
+      const failure = yield* Effect.flip(gateway.checkout({ mode: "payment" }))
+      expect(failure).toMatchObject({
+        _tag: "StripeOperationError",
+        operation: "create-checkout",
+        message: "Stripe could not complete the request. Try again shortly.",
+      })
+      assert.equal(calls, 1)
+    }),
+  { layer: settings }
+)
+
+effectTest(
+  "submitted Stripe mutations settle before cancellation returns",
+  () =>
+    Effect.gen(function* () {
+      let start!: () => void
+      let finish!: () => void
+      const started = new Promise<void>((resolve) => {
+        start = resolve
+      })
+      const pending = new Promise<Response>((resolve) => {
+        finish = () => {
+          resolve(
+            Response.json({ id: "cs_test", url: "https://checkout.example" })
+          )
+        }
+      })
+      let calls = 0
+      const gateway = gatewayWith(async () => {
+        calls++
+        start()
+        return pending
+      })
+      const fiber = yield* Effect.forkChild(
+        gateway.checkout({ mode: "payment" })
+      )
+      yield* Effect.promise(() => started)
+      const interruption = yield* fiber.pipe(Fiber.interrupt, Effect.forkChild)
+      yield* Effect.yieldNow
+      assert.equal(fiber.pollUnsafe(), undefined)
+      finish()
+      yield* Fiber.join(interruption)
+      const exit = yield* Fiber.await(fiber)
+      assert.equal(Exit.isFailure(exit), true)
+      assert.equal(calls, 1)
+    }),
+  { layer: settings }
+)

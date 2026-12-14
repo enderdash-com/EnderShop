@@ -1,57 +1,59 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
 
 import { Effect, Fiber } from "effect"
+
+import { effectTest } from "@/tests/effect-test"
 
 import { publicShopEffect } from "./shop-boundary"
 import { ShopInputError, ShopStoreError } from "./shop-services"
 
-test("framework errors preserve public messages without transporting typed causes", async () => {
-  const internal = ShopStoreError.make({
-    operation: "profile-write",
-    cause: new Error("SQL parameters contain private credentials"),
-  })
-  await assert.rejects(
-    internal.pipe(Effect.fail, publicShopEffect, Effect.runPromise),
-    (error: unknown) => {
-      assert.ok(error instanceof Error)
+const exposes = (error: Error, text: string) =>
+  JSON.stringify(Object.getOwnPropertyDescriptors(error)).includes(text)
+
+effectTest(
+  "framework errors preserve public messages without transporting typed causes",
+  () =>
+    Effect.gen(function* () {
+      const internal = ShopStoreError.make({
+        operation: "profile-write",
+        cause: new Error("SQL parameters contain private credentials"),
+      })
+      const error = yield* internal.pipe(
+        Effect.fail,
+        publicShopEffect,
+        Effect.flip
+      )
       assert.equal(
         error.message,
         "Shop storage is unavailable. Try again shortly."
       )
       assert.equal(structuredClone(error).cause, undefined)
       // TanStack's serializer reads non-enumerable own properties too.
-      assert.equal(
-        JSON.stringify(Object.getOwnPropertyDescriptors(error)).includes(
-          "private credentials"
-        ),
-        false
-      )
+      assert.equal(exposes(error, "private credentials"), false)
       assert.equal(Reflect.has(error, "operation"), false)
-      return true
-    }
-  )
-  assert.equal(internal.operation, "profile-write")
-  assert.ok(internal.cause instanceof Error)
-})
+      assert.equal(internal.operation, "profile-write")
+      assert.ok(internal.cause instanceof Error)
+    })
+)
 
-test("input failures retain their public text at the framework boundary", async () => {
-  await assert.rejects(
-    ShopInputError.make({
-      message: "Create an account before purchasing.",
-    }).pipe(Effect.fail, publicShopEffect, Effect.runPromise),
-    { message: "Create an account before purchasing." }
-  )
-  assert.equal(
-    await Effect.succeed("ready").pipe(publicShopEffect, Effect.runPromise),
-    "ready"
-  )
-})
-
-test("the public boundary preserves interruption and waits for cleanup", async () => {
-  let cleaned = false
-  await Effect.runPromise(
+effectTest(
+  "input failures retain their public text at the framework boundary",
+  () =>
     Effect.gen(function* () {
+      const error = yield* ShopInputError.make({
+        message: "Create an account before purchasing.",
+      }).pipe(Effect.fail, publicShopEffect, Effect.flip)
+      assert.equal(error.message, "Create an account before purchasing.")
+      const ready = yield* Effect.succeed("ready").pipe(publicShopEffect)
+      assert.equal(ready, "ready")
+    })
+)
+
+effectTest(
+  "the public boundary preserves interruption and waits for cleanup",
+  () =>
+    Effect.gen(function* () {
+      let cleaned = false
       const fiber = yield* publicShopEffect(
         Effect.never.pipe(
           Effect.ensuring(
@@ -63,7 +65,6 @@ test("the public boundary preserves interruption and waits for cleanup", async (
       ).pipe(Effect.forkChild)
       yield* Effect.yieldNow
       yield* Fiber.interrupt(fiber)
+      assert.equal(cleaned, true)
     })
-  )
-  assert.equal(cleaned, true)
-})
+)
