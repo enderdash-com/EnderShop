@@ -168,16 +168,6 @@
       }
     },
     {
-      // Tests, scripts, and config files may decode fixtures and inputs synchronously.
-      "files": [
-        "**/*.test.ts",
-        "**/*.test.tsx",
-        "scripts/**",
-        "**/*.config.{ts,mts,cts,js,mjs,cjs}"
-      ],
-      "rules": { "effecttsgo/schema-sync": "off" }
-    },
-    {
       // Root scripts run with plain Bun, and the root workspace does not install effect.
       "files": ["scripts/**"],
       "rules": { "effecttsgo/prefer-effect-record": "off" }
