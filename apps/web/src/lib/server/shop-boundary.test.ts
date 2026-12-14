@@ -1,14 +1,18 @@
 import assert from "node:assert/strict"
 
-import { Effect, Fiber } from "effect"
+import { Effect, Fiber, Schema } from "effect"
 
 import { effectTest } from "@/tests/effect-test"
 
 import { publicShopEffect } from "./shop-boundary"
 import { ShopInputError, ShopStoreError } from "./shop-services"
 
+const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
+
 const exposes = (error: Error, text: string) =>
-  JSON.stringify(Object.getOwnPropertyDescriptors(error)).includes(text)
+  encodeJson(Object.getOwnPropertyDescriptors(error)).pipe(
+    Effect.map((json) => json.includes(text))
+  )
 
 effectTest(
   "framework errors preserve public messages without transporting typed causes",
@@ -31,7 +35,8 @@ effectTest(
       assert.ok(error instanceof Error)
       assert.equal(structuredClone(error).cause, undefined)
       // TanStack's serializer reads non-enumerable own properties too.
-      assert.equal(exposes(error, "private credentials"), false)
+      const exposed = yield* exposes(error, "private credentials")
+      assert.equal(exposed, false)
       assert.equal(Reflect.has(error, "operation"), false)
       assert.equal(internal.operation, "profile-write")
       assert.ok(internal.cause instanceof Error)

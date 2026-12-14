@@ -86,19 +86,6 @@
       }
     },
     {
-      // Tests exercise native JSON and wall-clock behavior at provider boundaries.
-      "files": [
-        "apps/web/src/lib/server/**/*.test.ts",
-        "apps/web/src/lib/server/fixtures/**"
-      ],
-      "rules": {
-        "effecttsgo/crypto-random-uuid": "off",
-        "effecttsgo/global-date": "off",
-        "effecttsgo/global-json": "off",
-        "effecttsgo/node-builtin-import": "off"
-      }
-    },
-    {
       // Vite targets Safari 16.4, which lacks the static Response.json method.
       "files": [
         "apps/web/src/**/*.tsx",

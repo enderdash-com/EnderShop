@@ -1,3 +1,4 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- effect ships no FileSystem implementation without @effect/platform-*, which this repo does not install.
 import { readFile } from "node:fs/promises"
 
 import { getTableName, sql } from "drizzle-orm"

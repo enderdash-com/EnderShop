@@ -1,7 +1,7 @@
 import { expect } from "bun:test"
 import assert from "node:assert/strict"
 
-import { Clock, Effect, Exit, Fiber, Layer } from "effect"
+import { Clock, Effect, Exit, Fiber, Layer, Schema } from "effect"
 import { Stripe } from "stripe"
 
 import { effectTest } from "@/tests/effect-test"
@@ -63,8 +63,10 @@ effectTest(
       api_version: "2026-03-25.dahlia",
       data: { object: { id: "cs_test" } },
     }
-    const payload = JSON.stringify(event)
     return Effect.gen(function* () {
+      const payload = yield* Schema.encodeEffect(
+        Schema.fromJsonString(Schema.Unknown)
+      )(event)
       const secret = "whsec_dependency_validation"
       const layer = Layer.succeed(ShopSettings, {
         require: (name) =>
