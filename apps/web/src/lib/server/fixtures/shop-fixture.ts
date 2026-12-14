@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises"
 
+import { getTableName, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import { Clock, Effect, Layer, Random, Schema } from "effect"
-import type { Context } from "effect"
+import { Clock, Context, Effect, Layer, Random, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Miniflare } from "miniflare"
 import { Stripe } from "stripe"
@@ -21,45 +21,83 @@ const defaultUser: ShopUser = {
   email: "customer@example.test",
 }
 
-export const shopFixture = Effect.fn("shopFixture")(function* () {
-  const worker = new Miniflare({
-    workers: [
-      {
-        config: {
-          name: "shop-test",
-          compatibilityDate: "2026-09-26",
-          manifest: {
-            mainModule: "worker.js",
-            modules: {
-              "worker.js": {
-                type: "esm",
-                contents:
-                  "export default { fetch() { return new Response('test') } }",
-              },
-            },
-          },
-          env: { DB: { type: "d1", id: "shop-test" } },
-        },
-      },
-    ],
-  })
-  const d1 = yield* Effect.promise(() => worker.getD1Database("DB"))
-  const migration = yield* Effect.promise(() =>
-    readFile(
-      new URL(
-        "../../../../drizzle/0000_opposite_lorna_dane.sql",
-        import.meta.url
-      ),
-      "utf8"
-    )
+const userRow = (id: string) => ({ id, name: id, email: `${id}@example.test` })
+
+// Booting workerd takes about two seconds, so each test file shares one worker and its migrated D1.
+export class ShopWorker extends Context.Service<
+  ShopWorker,
+  { readonly d1: D1Database; readonly tables: ReadonlyArray<string> }
+>()("web/lib/server/fixtures/shop-fixture/ShopWorker") {
+  public static readonly layer = Layer.effect(ShopWorker)(
+    Effect.gen(function* () {
+      const worker = yield* Effect.acquireRelease(
+        Effect.sync(
+          () =>
+            new Miniflare({
+              workers: [
+                {
+                  config: {
+                    name: "shop-test",
+                    compatibilityDate: "2026-09-26",
+                    manifest: {
+                      mainModule: "worker.js",
+                      modules: {
+                        "worker.js": {
+                          type: "esm",
+                          contents:
+                            "export default { fetch() { return new Response('test') } }",
+                        },
+                      },
+                    },
+                    env: { DB: { type: "d1", id: "shop-test" } },
+                  },
+                },
+              ],
+            })
+        ),
+        (miniflare) => Effect.promise(() => miniflare.dispose())
+      )
+      const d1 = yield* Effect.promise(() => worker.getD1Database("DB"))
+      const migration = yield* Effect.promise(() =>
+        readFile(
+          new URL(
+            "../../../../drizzle/0000_opposite_lorna_dane.sql",
+            import.meta.url
+          ),
+          "utf8"
+        )
+      )
+      for (const statement of migration.split("--> statement-breakpoint")) {
+        if (statement.trim())
+          yield* Effect.promise(() => d1.prepare(statement).run())
+      }
+      const tables = yield* Effect.promise(() =>
+        d1
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'"
+          )
+          .all<{ name: string }>()
+      )
+      return { d1, tables: tables.results.map(({ name }) => name) }
+    })
   )
-  for (const statement of migration.split("--> statement-breakpoint")) {
-    if (statement.trim())
-      yield* Effect.promise(() => d1.prepare(statement).run())
-  }
+}
+
+const makeShopFixture = Effect.fn("makeShopFixture")(function* () {
+  const { d1, tables } = yield* ShopWorker
   const db = drizzle(d1, { schema })
+  // Empty every table and add the default customer in one round trip. Each D1 call is slow.
+  // Deleting users first also deletes the rows that reference them.
+  yield* Effect.promise(() =>
+    db.batch([
+      db.run(sql`DELETE FROM ${schema.user}`),
+      ...tables
+        .filter((name) => name !== getTableName(schema.user))
+        .map((name) => db.run(sql`DELETE FROM ${sql.identifier(name)}`)),
+      db.insert(schema.user).values(userRow(defaultUser.id)),
+    ])
+  )
   const database = makeShopDatabase(() => db)
-  const calls: Array<string> = []
   const settings: Context.Service.Shape<typeof ShopSettings> = {
     require: (name) =>
       Effect.succeed(
@@ -74,15 +112,12 @@ export const shopFixture = Effect.fn("shopFixture")(function* () {
   }
   const enderdash: Mutable<Context.Service.Shape<typeof EnderdashGateway>> = {
     execute: (input) =>
-      Effect.sync(() => {
-        calls.push(input.command)
-        return {
-          ...input,
-          requestId: "request",
-          commandResult: 1,
-          error: null,
-          success: true,
-        }
+      Effect.succeed({
+        ...input,
+        requestId: "request",
+        commandResult: 1,
+        error: null,
+        success: true,
       }),
     resolve: (username) =>
       Effect.succeed({
@@ -115,25 +150,26 @@ export const shopFixture = Effect.fn("shopFixture")(function* () {
       SecureRandom.layerWebCrypto
     )
   const addUser = (id: string) =>
-    Effect.promise(() =>
-      db
-        .insert(schema.user)
-        .values({ id, name: id, email: `${id}@example.test` })
-        .run()
-    )
-  return {
-    worker,
-    db,
-    d1,
-    database,
-    calls,
-    settings,
-    enderdash,
-    stripe,
-    layer,
-    addUser,
-  }
+    Effect.promise(() => db.insert(schema.user).values(userRow(id)).run())
+  return { db, database, enderdash, stripe, layer, addUser }
 })
+
+/**
+ * One test's shop: an empty database with the default customer, and gateways that the test
+ * may replace. Tests change the gateways in place, because the shop services hold them.
+ */
+export class ShopFixture extends Context.Service<
+  ShopFixture,
+  Effect.Success<ReturnType<typeof makeShopFixture>>
+>()("web/lib/server/fixtures/shop-fixture/ShopFixture") {
+  /** A fresh fixture and the shop services for the default customer. Build it for each test. */
+  public static readonly layer = makeShopFixture().pipe(
+    Effect.map((fixture) =>
+      Layer.merge(Layer.succeed(ShopFixture, fixture), fixture.layer())
+    ),
+    Layer.unwrap
+  )
+}
 
 // Use the SDK's verified event type just as the production signature boundary
 // does, without asserting hand-written objects into a third-party event union.
