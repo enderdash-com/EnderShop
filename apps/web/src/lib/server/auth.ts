@@ -43,19 +43,14 @@ export const auth = betterAuth({
       generateName: () => `Guest ${crypto.randomUUID().slice(0, 8)}`,
       generateRandomEmail: () =>
         `guest-${crypto.randomUUID()}@guest.endershop.local`,
-      onLinkAccount: async ({ anonymousUser, newUser }) => {
-        await runShopEffect(
+      onLinkAccount: ({ anonymousUser, newUser }) =>
+        runShopEffect(
           reassignAnonymousUserData({
             newUserId: newUser.user.id,
             previousUserId: anonymousUser.user.id,
           })
-        )
-      },
+        ),
     }),
     tanstackStartCookies(),
   ],
 })
-
-export async function getSessionFromHeaders(headers: Headers) {
-  return auth.api.getSession({ headers })
-}

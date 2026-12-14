@@ -18,10 +18,10 @@ import { getCustomerProfile } from "./store"
 import { handleStripeWebhook, processStripeEvent } from "./stripe"
 import { StripeGateway, stripeGateway } from "./stripe-gateway"
 
-let fixture: Awaited<ReturnType<typeof shopFixture>>
+let fixture: Effect.Success<ReturnType<typeof shopFixture>>
 before(async () => {
-  fixture = await shopFixture()
-  await fixture.addUser("customer")
+  fixture = await Effect.runPromise(shopFixture())
+  await Effect.runPromise(fixture.addUser("customer"))
 })
 after(async () => fixture.worker.dispose())
 const run = <TValue, TError>(
@@ -73,7 +73,7 @@ test("checkout webhooks link the customer, cancel old subscriptions, revoke, the
         success: true,
       }
     })
-  const event = await checkoutEvent()
+  const event = await Effect.runPromise(checkoutEvent())
   try {
     assert.deepEqual(await run(processStripeEvent(event)), { received: true })
     assert.deepEqual(calls, [
@@ -105,7 +105,7 @@ test("failed fulfillment releases its marker so Stripe can replay the event", as
         message: "lost acknowledgement",
       })
     )
-  const event = await checkoutEvent()
+  const event = await Effect.runPromise(checkoutEvent())
   try {
     const failed = await processStripeEvent(event).pipe(Effect.result, run)
     assert.ok(Result.isFailure(failed))
@@ -143,7 +143,7 @@ test("cancellation after event claim waits for submitted fulfillment and retains
         success: true,
       }
     })
-  const event = await checkoutEvent()
+  const event = await Effect.runPromise(checkoutEvent())
   const controller = new AbortController()
   let settled = false
   const result = (async () => {
@@ -196,19 +196,24 @@ test("signature failures return 400 without claiming an event", async () => {
 })
 
 test("unrelated and incomplete events are acknowledged and deduplicated", async () => {
-  for (const event of await Promise.all([
-    stripeEvent("checkout.session.completed", { metadata: {} }),
-    stripeEvent("customer.subscription.deleted", {
-      ...subscription(),
-      metadata: {
-        productKind: "ultra_subscription",
-        tier: "invalid",
-        minecraftUuid: "uuid",
-        minecraftUsername: "Player",
-      },
-    }),
-    stripeEvent("customer.created", { id: "cus_ignored" }),
-  ])) {
+  for (const event of await Effect.runPromise(
+    Effect.all(
+      [
+        stripeEvent("checkout.session.completed", { metadata: {} }),
+        stripeEvent("customer.subscription.deleted", {
+          ...subscription(),
+          metadata: {
+            productKind: "ultra_subscription",
+            tier: "invalid",
+            minecraftUuid: "uuid",
+            minecraftUsername: "Player",
+          },
+        }),
+        stripeEvent("customer.created", { id: "cus_ignored" }),
+      ],
+      { concurrency: "unbounded" }
+    )
+  )) {
     assert.deepEqual(await run(processStripeEvent(event)), { received: true })
     assert.deepEqual(await run(processStripeEvent(event)), {
       received: true,
@@ -227,7 +232,7 @@ test("failed claim release retains both the processing and cleanup failure", asy
         message: "offline",
       })
     )
-  const event = await checkoutEvent()
+  const event = await Effect.runPromise(checkoutEvent())
   const database = {
     run: <TValue>(
       operation: string,
@@ -297,10 +302,12 @@ test("subscription termination statuses revoke perks while active subscriptions 
     ]) {
       await run(
         processStripeEvent(
-          await stripeEvent("customer.subscription.updated", {
-            ...subscription(),
-            status,
-          })
+          await Effect.runPromise(
+            stripeEvent("customer.subscription.updated", {
+              ...subscription(),
+              status,
+            })
+          )
         )
       )
     }

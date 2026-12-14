@@ -1,4 +1,5 @@
 import { Badge } from "@workspace/ui/components/badge"
+import { DateTime } from "effect"
 import { CheckCircle, Crown, Gem, Shield, Sparkles } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
@@ -6,9 +7,10 @@ import { getShopProduct } from "@/lib/shop/catalog"
 import type { PurchaseRecord } from "@/lib/shop/types"
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en", {
+  return DateTime.formatLocal(DateTime.makeUnsafe(value), {
+    locale: "en",
     dateStyle: "medium",
-  }).format(new Date(value))
+  })
 }
 
 function iconFor(productId: string): LucideIcon {

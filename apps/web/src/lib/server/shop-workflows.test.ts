@@ -27,10 +27,10 @@ import {
 } from "./store"
 import type { StripeGateway } from "./stripe-gateway"
 
-let fixture: Awaited<ReturnType<typeof shopFixture>>
+let fixture: Effect.Success<ReturnType<typeof shopFixture>>
 before(async () => {
-  fixture = await shopFixture()
-  await fixture.addUser("customer")
+  fixture = await Effect.runPromise(shopFixture())
+  await Effect.runPromise(fixture.addUser("customer"))
 })
 after(async () => fixture.worker.dispose())
 const run = <TValue, TError>(
@@ -59,7 +59,7 @@ test("anonymous and unauthenticated users cannot start checkout", async () => {
 test("profile validation uses verified Minecraft identity and rejects a conflicting account", async () => {
   const profile = await run(saveShopProfile("Player"))
   assert.equal(profile.minecraftUuid, "player-uuid")
-  await fixture.addUser("conflict")
+  await Effect.runPromise(fixture.addUser("conflict"))
   await assert.rejects(
     run(
       updateCustomerProfile({
@@ -139,7 +139,7 @@ test("billing rejects an account with no linked Stripe customer", async () => {
 })
 
 test("shop state keeps independent request users isolated", async () => {
-  await fixture.addUser("other")
+  await Effect.runPromise(fixture.addUser("other"))
   await Effect.runPromise(
     saveShopProfile("Other").pipe(
       Effect.provide(fixture.layer({ id: "other" })),
@@ -160,8 +160,8 @@ test("shop state keeps independent request users isolated", async () => {
 })
 
 test("anonymous profile transfer moves a unique UUID atomically and preserves target values", async () => {
-  await fixture.addUser("guest")
-  await fixture.addUser("registered")
+  await Effect.runPromise(fixture.addUser("guest"))
+  await Effect.runPromise(fixture.addUser("registered"))
   await run(
     updateCustomerProfile({
       userId: "guest",
@@ -257,7 +257,7 @@ test("missing profiles keep their public null shape", async () => {
 })
 
 test("profile transfer preserves an existing identity and fills a missing Stripe customer", async () => {
-  await fixture.addUser("second-guest")
+  await Effect.runPromise(fixture.addUser("second-guest"))
   await run(
     updateCustomerProfile({
       userId: "second-guest",

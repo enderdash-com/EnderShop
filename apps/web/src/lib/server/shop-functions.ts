@@ -7,7 +7,7 @@ import {
   startCheckoutSchema,
 } from "@/lib/shop/input-schemas"
 
-import { getSessionFromHeaders } from "./auth"
+import { auth } from "./auth"
 import { runShopEffect } from "./shop-runtime"
 import type { ShopServices } from "./shop-runtime"
 import {
@@ -27,10 +27,9 @@ function runSessionEffect<TValue, TError>(
     program.pipe(
       Effect.provideService(ShopSession, {
         current: Effect.tryPromise({
-          try: async () =>
-            (await getSessionFromHeaders(request.headers))?.user ?? null,
+          try: () => auth.api.getSession({ headers: request.headers }),
           catch: (cause) => ShopSessionError.make({ cause }),
-        }),
+        }).pipe(Effect.map((session) => session?.user ?? null)),
       })
     ),
     request.signal

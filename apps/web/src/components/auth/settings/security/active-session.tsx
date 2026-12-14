@@ -12,11 +12,14 @@ import {
 import { Spinner } from "@workspace/ui/components/spinner"
 import type { Session } from "better-auth"
 import Bowser from "bowser"
+import { DateTime } from "effect"
 import { LogOut, Monitor, Smartphone, X } from "lucide-react"
 import { toast } from "sonner"
 
 function timeAgo(date: Date) {
-  const seconds = Math.floor((Date.now() - date.getTime()) / 1000)
+  const seconds = Math.floor(
+    (DateTime.toEpochMillis(DateTime.nowUnsafe()) - date.getTime()) / 1000
+  )
   const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
 
   const UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [

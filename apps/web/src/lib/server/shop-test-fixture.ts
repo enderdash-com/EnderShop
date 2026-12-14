@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 
 import { drizzle } from "drizzle-orm/d1"
-import { Effect, Layer } from "effect"
+import { Clock, Effect, Layer, Random, Schema } from "effect"
 import type { Context } from "effect"
 import { Miniflare } from "miniflare"
 import { Stripe } from "stripe"
@@ -20,7 +20,7 @@ const defaultUser: ShopUser = {
   email: "customer@example.test",
 }
 
-export async function shopFixture() {
+export const shopFixture = Effect.fn("shopFixture")(function* () {
   const worker = new Miniflare({
     workers: [
       {
@@ -42,13 +42,16 @@ export async function shopFixture() {
       },
     ],
   })
-  const d1 = await worker.getD1Database("DB")
-  const migration = await readFile(
-    new URL("../../../drizzle/0000_opposite_lorna_dane.sql", import.meta.url),
-    "utf8"
+  const d1 = yield* Effect.promise(() => worker.getD1Database("DB"))
+  const migration = yield* Effect.promise(() =>
+    readFile(
+      new URL("../../../drizzle/0000_opposite_lorna_dane.sql", import.meta.url),
+      "utf8"
+    )
   )
   for (const statement of migration.split("--> statement-breakpoint")) {
-    if (statement.trim()) await d1.prepare(statement).run()
+    if (statement.trim())
+      yield* Effect.promise(() => d1.prepare(statement).run())
   }
   const db = drizzle(d1, { schema })
   const database = makeShopDatabase(() => db)
@@ -106,11 +109,13 @@ export async function shopFixture() {
       Layer.succeed(StripeGateway, stripe),
       Layer.succeed(ShopSession, { current: Effect.succeed(user) })
     )
-  async function addUser(id: string) {
-    await db
-      .insert(schema.user)
-      .values({ id, name: id, email: `${id}@example.test` })
-  }
+  const addUser = (id: string) =>
+    Effect.promise(() =>
+      db
+        .insert(schema.user)
+        .values({ id, name: id, email: `${id}@example.test` })
+        .run()
+    )
   return {
     worker,
     db,
@@ -123,37 +128,42 @@ export async function shopFixture() {
     layer,
     addUser,
   }
-}
+})
 
 // Use the SDK's verified event type just as the production signature boundary
 // does, without asserting hand-written objects into a third-party event union.
 const eventStripe = new Stripe("sk_test")
-export async function stripeEvent(
+const encodeEventPayload = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Unknown)
+)
+export const stripeEvent = Effect.fn("stripeEvent")(function* (
   type: string,
   object: object,
-  id: string = crypto.randomUUID()
+  id?: string
 ) {
-  const payload = JSON.stringify({
-    id,
+  const payload = yield* encodeEventPayload({
+    id:
+      id ??
+      `evt_test_${yield* Random.nextIntBetween(0, Number.MAX_SAFE_INTEGER)}`,
     object: "event",
-    created: Math.floor(Date.now() / 1000),
+    created: Math.floor((yield* Clock.currentTimeMillis) / 1000),
     type,
     data: { object },
     livemode: false,
     pending_webhooks: 1,
     request: null,
     api_version: "2026-03-25.dahlia",
-  })
-  const signature = await eventStripe.webhooks.generateTestHeaderStringAsync({
-    payload,
-    secret: "whsec_test",
-  })
-  return eventStripe.webhooks.constructEventAsync(
-    payload,
-    signature,
-    "whsec_test"
+  }).pipe(Effect.orDie)
+  const signature = yield* Effect.promise(() =>
+    eventStripe.webhooks.generateTestHeaderStringAsync({
+      payload,
+      secret: "whsec_test",
+    })
   )
-}
+  return yield* Effect.promise(() =>
+    eventStripe.webhooks.constructEventAsync(payload, signature, "whsec_test")
+  )
+})
 export function checkoutEvent(id?: string) {
   return stripeEvent(
     "checkout.session.completed",

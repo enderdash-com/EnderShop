@@ -53,15 +53,14 @@ export function UserProfile({ className }: UserProfileProps) {
       additionalFields: getAdditionalFieldDefaultValues(profileFields),
       name: "",
     },
-    onSubmit: async ({ value }) => {
-      await updateUser({
+    onSubmit: ({ value }) =>
+      updateUser({
         ...(profile.name && { name: value.name }),
         ...getAdditionalFieldSubmitValues(
           profileFields,
           value.additionalFields
         ),
-      })
-    },
+      }),
   })
 
   useEffect(() => {

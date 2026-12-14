@@ -6,6 +6,10 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
+import { DateTime } from "effect"
+
+// Drizzle calls column defaults synchronously, outside any Effect program.
+const currentDate = () => DateTime.toDateUtc(DateTime.nowUnsafe())
 
 export const user = sqliteTable(
   "user",
@@ -18,11 +22,11 @@ export const user = sqliteTable(
       .notNull(),
     image: text("image"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
-      .$defaultFn(() => new Date())
+      .$defaultFn(currentDate)
       .notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
-      .$defaultFn(() => new Date())
-      .$onUpdate(() => new Date())
+      .$defaultFn(currentDate)
+      .$onUpdate(currentDate)
       .notNull(),
     isAnonymous: integer("is_anonymous", { mode: "boolean" }).default(false),
   },
@@ -36,11 +40,11 @@ export const session = sqliteTable(
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
     token: text("token").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
-      .$defaultFn(() => new Date())
+      .$defaultFn(currentDate)
       .notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
-      .$defaultFn(() => new Date())
-      .$onUpdate(() => new Date())
+      .$defaultFn(currentDate)
+      .$onUpdate(currentDate)
       .notNull(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
@@ -75,11 +79,11 @@ export const account = sqliteTable(
     scope: text("scope"),
     password: text("password"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
-      .$defaultFn(() => new Date())
+      .$defaultFn(currentDate)
       .notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
-      .$defaultFn(() => new Date())
-      .$onUpdate(() => new Date())
+      .$defaultFn(currentDate)
+      .$onUpdate(currentDate)
       .notNull(),
   },
   (table) => [
@@ -99,11 +103,11 @@ export const verification = sqliteTable(
     value: text("value").notNull(),
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
-      .$defaultFn(() => new Date())
+      .$defaultFn(currentDate)
       .notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
-      .$defaultFn(() => new Date())
-      .$onUpdate(() => new Date())
+      .$defaultFn(currentDate)
+      .$onUpdate(currentDate)
       .notNull(),
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)]
