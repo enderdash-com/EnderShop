@@ -125,6 +125,13 @@
       "rules": {
         "effecttsgo/node-builtin-import": "off"
       }
+    },
+    {
+      "files": ["apps/web/src/lib/server/shop-runtime.ts"],
+      // AGENTS.md restricts runShopEffect to HTTP, TanStack, and Better Auth boundaries in this module.
+      "rules": {
+        "eslint/no-restricted-properties": "off"
+      }
     }
   ]
 }
