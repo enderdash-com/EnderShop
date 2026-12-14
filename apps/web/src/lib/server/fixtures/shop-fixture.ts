@@ -24,6 +24,10 @@ const defaultUser: ShopUser = {
 
 const userRow = (id: string) => ({ id, name: id, email: `${id}@example.test` })
 
+/** Runs an Effect as another request user, keeping the test's other shop services. */
+export const asUser = (user: ShopUser | null) =>
+  Effect.provideService(ShopSession, { current: Effect.succeed(user) })
+
 // Booting workerd takes about two seconds, so each test file shares one worker and its migrated D1.
 export class ShopWorker extends Context.Service<
   ShopWorker,

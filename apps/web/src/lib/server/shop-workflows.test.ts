@@ -2,13 +2,14 @@ import { expect } from "bun:test"
 import assert from "node:assert/strict"
 
 import { eq } from "drizzle-orm"
-import { Effect, Exit, Fiber } from "effect"
+import { Deferred, Effect, Exit, Fiber, Latch } from "effect"
 
 import { effectDescribe } from "@/tests/effect-test"
 
 import {
   ShopFixture,
   ShopWorker,
+  asUser,
   unavailableEnderdash,
 } from "./fixtures/shop-fixture"
 import { customerProfile } from "./schema"
@@ -60,12 +61,11 @@ effectDescribe("shop workflows", ShopWorker.layer, (it) => {
     "anonymous and unauthenticated users cannot start checkout",
     () =>
       Effect.gen(function* () {
-        const fixture = yield* ShopFixture
         for (const user of [null, { id: "customer", isAnonymous: true }]) {
           const failure = yield* beginShopCheckout(
             "prime",
             new Request("https://shop.example")
-          ).pipe(Effect.provide(fixture.layer(user)), Effect.flip)
+          ).pipe(asUser(user), Effect.flip)
           expect(failure).toMatchObject({
             message: user
               ? "Create an account before purchasing."
@@ -181,18 +181,14 @@ effectDescribe("shop workflows", ShopWorker.layer, (it) => {
         yield* linkCustomer
         yield* fixture.addUser("other")
         yield* saveShopProfile("Other").pipe(
-          Effect.provide(fixture.layer({ id: "other" })),
+          asUser({ id: "other" }),
           Effect.provideService(ShopDatabase, fixture.database),
           Effect.catchTag("ShopInputError", () => Effect.void)
         )
         const [first, second] = yield* Effect.all(
           [
-            loadShopState().pipe(
-              Effect.provide(fixture.layer({ id: "customer" }))
-            ),
-            loadShopState().pipe(
-              Effect.provide(fixture.layer({ id: "other" }))
-            ),
+            loadShopState().pipe(asUser({ id: "customer" })),
+            loadShopState().pipe(asUser({ id: "other" })),
           ],
           { concurrency: "unbounded" }
         )
@@ -257,29 +253,24 @@ effectDescribe("shop workflows", ShopWorker.layer, (it) => {
     () =>
       Effect.gen(function* () {
         const fixture = yield* ShopFixture
-        let start!: () => void
-        let finish!: () => void
-        const started = new Promise<void>((resolve) => {
-          start = resolve
-        })
-        const pending = new Promise<string>((resolve) => {
-          finish = () => {
-            resolve("written")
-          }
-        })
+        const context = yield* Effect.context()
+        const runPromise = Effect.runPromiseWith(context)
+        const started = yield* Latch.make()
+        const written = yield* Deferred.make<string>()
         const database = makeShopDatabase(() => fixture.db)
+        // D1 operations return Promises, so the fake runs the wait for the test's result here.
         const fiber = yield* databaseOperation("delayed-write", () => {
-          start()
-          return pending
+          started.openUnsafe()
+          return Deferred.await(written).pipe(runPromise)
         }).pipe(Effect.provideService(ShopDatabase, database), Effect.forkChild)
-        yield* Effect.promise(() => started)
+        yield* started.await
         const interruption = yield* fiber.pipe(
           Fiber.interrupt,
           Effect.forkChild
         )
         yield* Effect.yieldNow
         assert.equal(fiber.pollUnsafe(), undefined)
-        finish()
+        yield* Deferred.succeed(written, "written")
         yield* Fiber.join(interruption)
         const exit = yield* Fiber.await(fiber)
         assert.equal(Exit.isFailure(exit), true)

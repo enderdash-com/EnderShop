@@ -1,7 +1,16 @@
 import { expect } from "bun:test"
 import assert from "node:assert/strict"
 
-import { Clock, Effect, Exit, Fiber, Layer, Schema } from "effect"
+import {
+  Clock,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  Latch,
+  Layer,
+  Schema,
+} from "effect"
 import { Stripe } from "stripe"
 
 import { effectTest } from "@/tests/effect-test"
@@ -68,16 +77,18 @@ effectTest(
         Schema.fromJsonString(Schema.Unknown)
       )(event)
       const secret = "whsec_dependency_validation"
-      const layer = Layer.succeed(ShopSettings, {
-        require: (name) =>
+      const webhookSettings = {
+        require: (name: string) =>
           Effect.succeed(name === "STRIPE_WEBHOOK_SECRET" ? secret : "sk_test"),
-      })
+      }
       const gateway = makeStripeGateway()
       const signature = yield* Effect.promise(() =>
         Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret })
       )
       const verify = (body: string, header: string) =>
-        gateway.verify(body, header).pipe(Effect.provide(layer))
+        gateway
+          .verify(body, header)
+          .pipe(Effect.provideService(ShopSettings, webhookSettings))
       const verified = yield* verify(payload, signature)
       assert.deepEqual(verified, event)
       const tampered = yield* Effect.flip(
@@ -158,32 +169,28 @@ effectTest(
   "submitted Stripe mutations settle before cancellation returns",
   () =>
     Effect.gen(function* () {
-      let start!: () => void
-      let finish!: () => void
-      const started = new Promise<void>((resolve) => {
-        start = resolve
-      })
-      const pending = new Promise<Response>((resolve) => {
-        finish = () => {
-          resolve(
-            Response.json({ id: "cs_test", url: "https://checkout.example" })
-          )
-        }
-      })
+      const context = yield* Effect.context()
+      const runPromise = Effect.runPromiseWith(context)
+      const started = yield* Latch.make()
+      const response = yield* Deferred.make<Response>()
       let calls = 0
-      const gateway = gatewayWith(async () => {
+      // The Stripe client's fetch returns a Promise, so the fake runs the wait for the test's response here.
+      const gateway = gatewayWith(() => {
         calls++
-        start()
-        return pending
+        started.openUnsafe()
+        return Deferred.await(response).pipe(runPromise)
       })
       const fiber = yield* Effect.forkChild(
         gateway.checkout({ mode: "payment" })
       )
-      yield* Effect.promise(() => started)
+      yield* started.await
       const interruption = yield* fiber.pipe(Fiber.interrupt, Effect.forkChild)
       yield* Effect.yieldNow
       assert.equal(fiber.pollUnsafe(), undefined)
-      finish()
+      yield* Deferred.succeed(
+        response,
+        Response.json({ id: "cs_test", url: "https://checkout.example" })
+      )
       yield* Fiber.join(interruption)
       const exit = yield* Fiber.await(fiber)
       assert.equal(Exit.isFailure(exit), true)

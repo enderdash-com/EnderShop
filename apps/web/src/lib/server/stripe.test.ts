@@ -2,7 +2,7 @@ import { expect } from "bun:test"
 import assert from "node:assert/strict"
 
 import { eq } from "drizzle-orm"
-import { Effect, Exit, Fiber, Result, Schema } from "effect"
+import { Effect, Exit, Fiber, Latch, Result, Schema } from "effect"
 
 import { effectDescribe } from "@/tests/effect-test"
 
@@ -64,7 +64,7 @@ effectDescribe("Stripe webhooks", ShopWorker.layer, (it) => {
         fixture.stripe.subscriptions = () =>
           Effect.gen(function* () {
             const profile = yield* getCustomerProfile("customer").pipe(
-              Effect.provide(fixture.layer()),
+              Effect.provideService(ShopDatabase, fixture.database),
               Effect.orDie
             )
             assert.equal(profile.stripeCustomerId, "cus_test")
@@ -128,35 +128,31 @@ effectDescribe("Stripe webhooks", ShopWorker.layer, (it) => {
 
   it(
     "cancellation after event claim waits for submitted fulfillment and retains its marker",
-    () => {
-      let start!: () => void
-      let finish!: () => void
-      const started = new Promise<void>((resolve) => {
-        start = resolve
-      })
-      const pending = new Promise<void>((resolve) => {
-        finish = resolve
-      })
-      return Effect.gen(function* () {
+    () =>
+      Effect.gen(function* () {
+        const started = yield* Latch.make()
+        const release = yield* Latch.make()
+        // Release a held command when the test fails early, so its fiber can finish.
+        yield* Effect.addFinalizer(() => release.open)
         const fixture = yield* ShopFixture
         let commands = 0
         fixture.enderdash.execute = (input) =>
-          Effect.promise(async () => {
+          Effect.gen(function* () {
             commands++
-            start()
-            await pending
+            yield* started.open
+            yield* release.await
             return command(input)
           })
         const event = yield* checkoutEvent()
         const fiber = yield* Effect.forkChild(processStripeEvent(event))
-        yield* Effect.promise(() => started)
+        yield* started.await
         const interruption = yield* fiber.pipe(
           Fiber.interrupt,
           Effect.forkChild
         )
         yield* Effect.yieldNow
         assert.equal(fiber.pollUnsafe(), undefined)
-        finish()
+        yield* release.open
         yield* Fiber.join(interruption)
         const exit = yield* Fiber.await(fiber)
         assert.equal(Exit.isFailure(exit), true)
@@ -166,14 +162,7 @@ effectDescribe("Stripe webhooks", ShopWorker.layer, (it) => {
         const replay = yield* processStripeEvent(event)
         assert.deepEqual(replay, { received: true, replay: true })
         assert.equal(commands, 1)
-      }).pipe(
-        Effect.ensuring(
-          Effect.sync(() => {
-            finish()
-          })
-        )
-      )
-    },
+      }),
     withFixture
   )
 
