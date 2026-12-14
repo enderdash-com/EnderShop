@@ -86,11 +86,6 @@
       }
     },
     {
-      // Drizzle timestamp callbacks are synchronous and require Date objects.
-      "files": ["apps/web/src/lib/server/schema.ts"],
-      "rules": { "effecttsgo/global-date": "off" }
-    },
-    {
       // Tests exercise native JSON and wall-clock behavior at provider boundaries.
       "files": [
         "apps/web/src/lib/server/**/*.test.ts",
