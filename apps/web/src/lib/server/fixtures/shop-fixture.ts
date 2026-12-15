@@ -1,9 +1,16 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- effect ships no FileSystem implementation without @effect/platform-*, which this repo does not install.
-import { readFile } from "node:fs/promises"
-
+import { BunServices } from "@effect/platform-bun"
 import { getTableName, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import { Clock, Context, Effect, Layer, Random, Schema } from "effect"
+import {
+  Clock,
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Path,
+  Random,
+  Schema,
+} from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Miniflare } from "miniflare"
 import { Stripe } from "stripe"
@@ -63,15 +70,16 @@ export class ShopWorker extends Context.Service<
         (miniflare) => Effect.promise(() => miniflare.dispose())
       )
       const d1 = yield* Effect.promise(() => worker.getD1Database("DB"))
-      const migration = yield* Effect.promise(() =>
-        readFile(
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const migration = yield* path
+        .fromFileUrl(
           new URL(
             "../../../../drizzle/0000_opposite_lorna_dane.sql",
             import.meta.url
-          ),
-          "utf8"
+          )
         )
-      )
+        .pipe(Effect.flatMap(fs.readFileString), Effect.orDie)
       for (const statement of migration.split("--> statement-breakpoint")) {
         if (statement.trim())
           yield* Effect.promise(() => d1.prepare(statement).run())
@@ -85,7 +93,7 @@ export class ShopWorker extends Context.Service<
       )
       return { d1, tables: tables.results.map(({ name }) => name) }
     })
-  )
+  ).pipe(Layer.provide(BunServices.layer))
 }
 
 const makeShopFixture = Effect.fn("makeShopFixture")(function* () {
