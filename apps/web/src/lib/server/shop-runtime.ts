@@ -1,4 +1,4 @@
-import { Effect, Layer } from "effect"
+import { Effect, Layer, ManagedRuntime } from "effect"
 import { SecureRandom } from "effect/crypto"
 
 import { getDb } from "./db"
@@ -40,13 +40,24 @@ const shopLayer = Layer.mergeAll(
   )
 )
 
+/**
+ * Runs every shop Effect. The services are built once per Worker isolate on
+ * first use. Building them cannot fail and reads no binding: the services read
+ * the module-level Worker bindings, which stay valid across requests, only when
+ * an operation runs. No service keeps request state: the D1 client and the
+ * Stripe client are created for each operation.
+ */
+const shopRuntime = ManagedRuntime.make(shopLayer)
+
+/**
+ * Runs a shop Effect for TanStack server functions, the Stripe webhook route
+ * and Better Auth hooks, which are not Effect-aware and take a Promise. The
+ * Promise rejects with the squashed failure. Aborting `signal` interrupts the
+ * Effect.
+ */
 export function runShopEffect<TValue, TError>(
   program: Effect.Effect<TValue, TError, ShopServices>,
   signal?: AbortSignal
 ): Promise<TValue> {
-  // oxlint-disable-next-line eslint/no-restricted-properties -- TanStack server functions, the Stripe webhook route and Better Auth hooks are not Effect-aware and take a Promise
-  return Effect.runPromise(
-    publicShopEffect(program).pipe(Effect.provide(shopLayer)),
-    { signal }
-  )
+  return shopRuntime.runPromise(publicShopEffect(program), { signal })
 }
