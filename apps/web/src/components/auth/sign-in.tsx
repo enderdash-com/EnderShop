@@ -83,7 +83,9 @@ const signInEmailAtom = appRuntime
           () => Effect.sync(onEmailNotVerified)
         ),
         // The form shows the original Better Auth error, so reject with it.
-        Effect.catch((error) => Effect.die(error.cause))
+        Effect.catchTag("ClientOperationError", (error) =>
+          Effect.die(error.cause)
+        )
       )
   )
   .pipe(Atom.keepAlive)

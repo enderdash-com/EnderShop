@@ -18,11 +18,15 @@ import { SecuritySettings } from "./security/security-settings"
 
 export type SettingsProps = {
   className?: string
-  path?: string
-  /** @remarks `SettingsView` */
-  view?: SettingsView
   hideNav?: boolean
-}
+} & (
+  | {
+      path?: string
+      /** @remarks `SettingsView` */
+      view: SettingsView
+    }
+  | { path: string; view?: undefined }
+)
 
 /**
  * Renders the settings UI and activates the appropriate settings view based on `view` or `path`.
@@ -37,10 +41,6 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
   const { authClient, basePaths, localization, viewPaths, plugins, navigate } =
     useAuth()
   useAuthenticate(authClient)
-
-  if (!view && !path) {
-    throw new Error("[Better Auth UI] Either `view` or `path` must be provided")
-  }
 
   const currentView = useMemo(() => {
     if (view) return view
@@ -60,21 +60,8 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
     return match?.[0] as SettingsView | undefined
   }, [view, path, viewPaths.settings, plugins])
 
-  if (!currentView) {
-    const validPaths = [
-      viewPaths.settings,
-      ...plugins.map((plugin) => plugin.viewPaths?.settings),
-    ]
-      .flatMap((source) =>
-        source === undefined
-          ? []
-          : Struct.keys(source).map((key) => source[key])
-      )
-      .join(", ")
-    throw new Error(
-      `[Better Auth UI] Unknown settings path "${path}". Valid paths are: ${validPaths}`
-    )
-  }
+  // The /settings/$path route answers unknown paths with notFound before this renders.
+  if (!currentView) return null
 
   return (
     <Tabs

@@ -17,14 +17,22 @@ import { SignOut } from "./sign-out"
 import { SignUp } from "./sign-up"
 import { VerifyEmail } from "./verify-email"
 
-export type AuthProps = {
+/** Props that `<Auth>` passes on to the view it renders. */
+type AuthViewProps = {
   className?: string
-  path?: string
   socialLayout?: SocialLayout
   socialPosition?: "top" | "bottom"
-  /** @remarks `AuthView` */
-  view?: AuthView
 }
+
+export type AuthProps = AuthViewProps &
+  (
+    | {
+        path?: string
+        /** @remarks `AuthView` */
+        view: AuthView
+      }
+    | { path: string; view?: undefined }
+  )
 
 /**
  * Built-in views that only make sense when email + password auth is enabled.
@@ -38,7 +46,7 @@ const PASSWORD_ONLY_VIEWS = [
   "resetLinkSent",
 ]
 
-const AUTH_VIEWS: Partial<Record<AuthView, ComponentType<AuthProps>>> = {
+const AUTH_VIEWS: Partial<Record<AuthView, ComponentType<AuthViewProps>>> = {
   callback: AuthCallback,
   error: AuthError,
   redirect: AuthRedirect,
@@ -74,10 +82,6 @@ export function Auth({
 }: AuthProps) {
   const { basePaths, emailAndPassword, plugins, viewPaths, navigate } =
     useAuth()
-
-  if (!view && !path) {
-    throw new Error("[Better Auth UI] Either `view` or `path` must be provided")
-  }
 
   const authView =
     view ||
@@ -154,11 +158,8 @@ export function Auth({
 
   const AuthView = authView ? AUTH_VIEWS[authView] : undefined
 
-  if (!AuthView) {
-    throw new Error(
-      `[Better Auth UI] Unknown view "${authView}". Valid views are: ${Struct.keys(AUTH_VIEWS).join(", ")}`
-    )
-  }
+  // The /auth/$path route redirects unknown paths before this renders.
+  if (!AuthView) return null
 
   return (
     <AuthView

@@ -73,7 +73,7 @@ const avatarUploadAtom = appRuntime
             ClientOperationError.make({ operation: "Avatar update", cause }),
         })
       }).pipe(
-        Effect.catch((error) =>
+        Effect.catchTag("ClientOperationError", (error) =>
           Console.error(
             "[Better Auth UI] Image operation failed",
             error.cause

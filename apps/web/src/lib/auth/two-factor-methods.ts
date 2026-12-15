@@ -50,9 +50,8 @@ export function storeTwoFactorMethods(methods?: unknown) {
   const encoded = encodeTwoFactorMethods(parseTwoFactorMethods(methods))
   if (Result.isFailure(encoded)) return
 
-  try {
+  // The challenge falls back to every method when storage is unavailable.
+  Result.try(() => {
     sessionStorage.setItem(TWO_FACTOR_METHODS_STORAGE_KEY, encoded.success)
-  } catch {
-    // The challenge falls back to every method when storage is unavailable.
-  }
+  })
 }
