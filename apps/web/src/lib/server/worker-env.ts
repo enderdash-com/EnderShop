@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers"
-import { Effect, Option } from "effect"
+import { Effect, Option, Result } from "effect"
 
 import { ShopConfigurationError } from "./shop-services"
 
@@ -21,29 +21,12 @@ function missingBinding(binding: string) {
   return ShopConfigurationError.make({ binding, cause: undefined })
 }
 
-/** Reads a non-empty string binding, or fails with `ShopConfigurationError`. */
+export function stringBinding(name: string) {
+  return Result.fromOption(readStringEnv(name), () => missingBinding(name))
+}
+
 export function requireStringEnv(name: string) {
-  return Effect.fromOption(readStringEnv(name)).pipe(
-    Effect.mapError(() => missingBinding(name))
-  )
-}
-
-/**
- * Returns a binding that Better Auth or Drizzle needs when `auth.ts` loads.
- * Their config takes plain values before any Effect runs, so a missing binding
- * stops the Worker with a `ShopConfigurationError`.
- */
-function requireBindingNow<TValue>(
-  binding: string,
-  value: Option.Option<TValue>
-) {
-  if (Option.isSome(value)) return value.value
-  // oxlint-disable-next-line effect-native/no-throw -- Better Auth and Drizzle take their config synchronously when auth.ts loads. A missing binding must stop the Worker there.
-  throw missingBinding(binding)
-}
-
-export function requireStringEnvNow(name: string) {
-  return requireBindingNow(name, readStringEnv(name))
+  return Effect.fromResult(stringBinding(name))
 }
 
 export function getOptionalStringEnv(name: keyof typeof env) {
@@ -52,5 +35,7 @@ export function getOptionalStringEnv(name: keyof typeof env) {
 
 export function getD1Database() {
   const bindings: Partial<typeof env> = env
-  return requireBindingNow("DB", Option.fromNullishOr(bindings.DB))
+  return Result.fromOption(Option.fromNullishOr(bindings.DB), () =>
+    missingBinding("DB")
+  )
 }

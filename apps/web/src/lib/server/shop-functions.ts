@@ -26,10 +26,17 @@ function runSessionEffect<TValue, TError>(
   return runShopEffect(
     program.pipe(
       Effect.provideService(ShopSession, {
-        current: Effect.tryPromise({
-          try: () => auth.api.getSession({ headers: request.headers }),
-          catch: (cause) => ShopSessionError.make({ cause }),
-        }).pipe(Effect.map((session) => session?.user ?? null)),
+        current: Effect.fromResult(auth).pipe(
+          Effect.mapError((cause) => ShopSessionError.make({ cause })),
+          Effect.flatMap((configured) =>
+            Effect.tryPromise({
+              try: () =>
+                configured.api.getSession({ headers: request.headers }),
+              catch: (cause) => ShopSessionError.make({ cause }),
+            })
+          ),
+          Effect.map((session) => session?.user ?? null)
+        ),
       })
     ),
     request.signal

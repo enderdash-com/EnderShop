@@ -255,7 +255,7 @@ effectDescribe("shop workflows", ShopWorker.layer, (it) => {
         const fixture = yield* ShopFixture
         const started = yield* Latch.make()
         const written = yield* Deferred.make<string>()
-        const database = makeShopDatabase(() => fixture.db)
+        const database = makeShopDatabase(Effect.succeed(fixture.db))
         // D1 operations return Promises, so the fake runs the wait for the test's result here.
         const fiber = yield* databaseOperation("delayed-write", () => {
           started.openUnsafe()

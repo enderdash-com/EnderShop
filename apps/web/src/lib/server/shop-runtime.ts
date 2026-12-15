@@ -1,4 +1,4 @@
-import { type Effect, Layer, ManagedRuntime } from "effect"
+import { Effect, Layer, ManagedRuntime } from "effect"
 import { SecureRandom } from "effect/crypto"
 
 import { getDb } from "./db"
@@ -18,7 +18,10 @@ export type ShopServices =
 // Values resolve request bindings only when an operation needs them. Reading a
 // profile must not require a Stripe key or Enderdash credentials.
 const shopLayer = Layer.mergeAll(
-  Layer.succeed(ShopDatabase, makeShopDatabase(getDb)),
+  Layer.succeed(
+    ShopDatabase,
+    Effect.suspend(() => Effect.fromResult(getDb())).pipe(makeShopDatabase)
+  ),
   Layer.effect(EnderdashGateway, makeEnderdashGateway()),
   Layer.effect(StripeGateway, makeStripeGateway()),
   SecureRandom.layerWebCrypto

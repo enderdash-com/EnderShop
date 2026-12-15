@@ -110,7 +110,7 @@ const makeShopFixture = Effect.fn("makeShopFixture")(function* () {
       db.insert(schema.user).values(userRow(defaultUser.id)),
     ])
   )
-  const database = makeShopDatabase(() => db)
+  const database = makeShopDatabase(Effect.succeed(db))
   const settings: Context.Service.Shape<typeof ShopSettings> = {
     require: (name) =>
       Effect.succeed(

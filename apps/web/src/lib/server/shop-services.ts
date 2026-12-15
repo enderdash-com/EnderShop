@@ -1,4 +1,4 @@
-import { Context, Effect, Schema } from "effect"
+import { Context, Effect, type Result, Schema } from "effect"
 
 import type { getDb } from "./db"
 
@@ -53,7 +53,7 @@ export class ShopSettings extends Context.Service<
 export const setting = (name: string) =>
   Effect.flatMap(ShopSettings, (settings) => settings.require(name))
 
-type ShopDb = ReturnType<typeof getDb>
+type ShopDb = Result.Result.Success<ReturnType<typeof getDb>>
 
 export class ShopDatabase extends Context.Service<
   ShopDatabase,
@@ -66,16 +66,22 @@ export class ShopDatabase extends Context.Service<
 >()("web/lib/server/shop-services/ShopDatabase") {}
 
 export function makeShopDatabase(
-  resolve: () => ShopDb
+  resolve: Effect.Effect<ShopDb, ShopConfigurationError>
 ): Context.Service.Shape<typeof ShopDatabase> {
   return {
     // D1 cannot cancel a submitted statement. Wait for its result before a
     // surrounding operation releases a claim or starts recovery.
     run: (operation, execute) =>
-      Effect.tryPromise({
-        try: () => execute(resolve()),
-        catch: (cause) => ShopStoreError.make({ operation, cause }),
-      }).pipe(Effect.uninterruptible),
+      resolve.pipe(
+        Effect.mapError((cause) => ShopStoreError.make({ operation, cause })),
+        Effect.flatMap((db) =>
+          Effect.tryPromise({
+            try: () => execute(db),
+            catch: (cause) => ShopStoreError.make({ operation, cause }),
+          })
+        ),
+        Effect.uninterruptible
+      ),
   }
 }
 
