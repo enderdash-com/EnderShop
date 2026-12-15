@@ -5,7 +5,7 @@
   "scripts": {
     "build": "turbo build",
     "dev": "turbo dev",
-    "lint:effect": "bun apps/web/check-effect.ts",
+    "lint:effect": "oxlint --type-aware -c .oxlint-effect.json --deny-warnings .",
     "lint": "turbo lint && bun run knip && bun run lint:ui-exceptions && bun run lint:effect",
     "lint:ui-exceptions": "bun test ./scripts && bun scripts/check-ui-lint-exceptions.ts",
     "format": "oxfmt",

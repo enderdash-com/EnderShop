@@ -24,6 +24,7 @@
 - Use Enderdash's `/api/http/servers/` endpoints with a user API key. Validate responses and preserve uncertain command outcomes.
 - From `apps/web`, run `bun test src/lib/server/*.test.ts src/lib/shop/input-schemas.test.ts` for workflow behavior.
 - From the repository root, run `bun run build` for the production build and type checking. Run `bun run lint` separately.
+- `bun run lint:effect` runs the type-aware Effect pass from `.oxlint-effect.json`. It must report zero findings, including warnings. `bun run lint` includes it.
 
 ## React conventions
 
