@@ -13,7 +13,7 @@ import {
 } from "effect"
 import { Stripe } from "stripe"
 
-import { effectTest } from "@/tests/effect-test"
+import { effectTest, toPromise } from "@/tests/effect-test"
 
 import { ShopSettings } from "./shop-services"
 import { makeStripeGateway } from "./stripe-gateway"
@@ -169,8 +169,6 @@ effectTest(
   "submitted Stripe mutations settle before cancellation returns",
   () =>
     Effect.gen(function* () {
-      const context = yield* Effect.context()
-      const runPromise = Effect.runPromiseWith(context)
       const started = yield* Latch.make()
       const response = yield* Deferred.make<Response>()
       let calls = 0
@@ -178,7 +176,7 @@ effectTest(
       const gateway = gatewayWith(() => {
         calls++
         started.openUnsafe()
-        return Deferred.await(response).pipe(runPromise)
+        return Deferred.await(response).pipe(toPromise)
       })
       const fiber = yield* Effect.forkChild(
         gateway.checkout({ mode: "payment" })

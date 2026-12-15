@@ -71,6 +71,7 @@
       "files": [
         "apps/web/src/lib/server/**",
         "apps/web/src/routes/api/**",
+        "apps/web/src/tests/**",
         "apps/web/*config.*"
       ],
       "rules": {
@@ -145,19 +146,8 @@
       }
     },
     {
-      // .oxlint-effect.json leaves tests, tool configs and generated code out of the Effect
-      // migration, and each test runs its own program.
-      "files": [
-        "**/*.d.ts",
-        "**/*.gen.ts",
-        "**/generated/**",
-        "**/*.test.*",
-        "**/*.spec.*",
-        "**/__tests__/**",
-        "**/tests/**",
-        "**/fixtures/**",
-        "**/*.config.*"
-      ],
+      // .oxlint-effect.json leaves tool configs and generated code out of the Effect migration.
+      "files": ["**/*.d.ts", "**/*.gen.ts", "**/generated/**", "**/*.config.*"],
       "rules": { "eslint/no-restricted-properties": "off" }
     },
     {

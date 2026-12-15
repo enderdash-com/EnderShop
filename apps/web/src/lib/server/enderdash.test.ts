@@ -13,7 +13,7 @@ import {
 } from "effect"
 import { TestClock } from "effect/testing"
 
-import { effectTest } from "@/tests/effect-test"
+import { effectTest, toPromise } from "@/tests/effect-test"
 
 import { EnderdashGateway, makeEnderdashGateway } from "./enderdash"
 import { runFulfillmentCommands } from "./fulfillment"
@@ -229,10 +229,17 @@ effectTest(
                 pull() {
                   started.openUnsafe()
                 },
-                async cancel() {
-                  await Promise.resolve()
-                  closed = true
-                },
+                // The stream waits for an asynchronous cancel, so the flag changes after a yield.
+                cancel: () =>
+                  toPromise(
+                    Effect.yieldNow.pipe(
+                      Effect.andThen(
+                        Effect.sync(() => {
+                          closed = true
+                        })
+                      )
+                    )
+                  ),
               },
               { highWaterMark: 0 }
             )
@@ -284,10 +291,8 @@ effectTest(
     Effect.gen(function* () {
       const commands: Array<string> = []
       // The gateway takes a Promise-based fetcher, so the fake runs its decoding Effect here.
-      const context = yield* Effect.context()
-      const runPromise = Effect.runPromiseWith(context)
       const gateway = makeEnderdashGateway((_url, init) =>
-        runPromise(
+        toPromise(
           Effect.gen(function* () {
             const input = yield* decodeCommandBody(init.body)
             commands.push(input.command)
@@ -343,8 +348,6 @@ effectTest(
   "interruption waits for response-body cleanup",
   () =>
     Effect.gen(function* () {
-      const context = yield* Effect.context()
-      const runPromise = Effect.runPromiseWith(context)
       const started = yield* Latch.make()
       const cancelling = yield* Latch.make()
       const closed = yield* Latch.make()
@@ -359,7 +362,7 @@ effectTest(
                 // The stream API waits on a Promise, so cancellation runs the Latch wait here.
                 cancel() {
                   cancelling.openUnsafe()
-                  return runPromise(closed.await)
+                  return toPromise(closed.await)
                 },
               },
               { highWaterMark: 0 }
@@ -382,14 +385,12 @@ effectTest(
   "a late response after read cancellation is discarded and closed",
   () =>
     Effect.gen(function* () {
-      const context = yield* Effect.context()
-      const runPromise = Effect.runPromiseWith(context)
       const started = yield* Latch.make()
       const response = yield* Deferred.make<Response>()
       // The fetcher returns a Promise, so it runs the wait for the test's response here.
       const gateway = makeEnderdashGateway(() => {
         started.openUnsafe()
-        return Deferred.await(response).pipe(runPromise)
+        return Deferred.await(response).pipe(toPromise)
       })
       const fiber = yield* Effect.forkChild(gateway.resolve("Player"))
       yield* started.await
@@ -474,45 +475,46 @@ for (const phase of ["headers", "body"]) {
     `the complete command deadline includes pending ${phase} without retrying`,
     () =>
       Effect.gen(function* () {
-        const context = yield* Effect.context()
-        const runPromise = Effect.runPromiseWith(context)
         const started = yield* Latch.make()
         let requests = 0
         let aborted = false
         let bodyClosed = false
-        const gateway = makeEnderdashGateway(async (_url, init) => {
-          requests++
-          // The fetcher returns a Promise, so the fake waits for the abort signal through Effect.callback here.
-          if (phase === "headers")
-            return runPromise(
-              Effect.callback<Response>((resume) => {
-                init.signal?.addEventListener(
-                  "abort",
-                  () => {
-                    aborted = true
-                    // Interruption rejects the Promise, as an aborted fetch does.
-                    resume(Effect.interrupt)
-                  },
-                  { once: true }
-                )
-                started.openUnsafe()
-              })
-            )
-          return new Response(
-            new ReadableStream(
-              {
-                pull() {
+        // The fetcher returns a Promise. The headers phase waits for the abort signal through
+        // Effect.callback, and the body phase answers with a stream that never ends.
+        const gateway = makeEnderdashGateway((_url, init) =>
+          toPromise(
+            Effect.gen(function* () {
+              requests++
+              if (phase === "headers")
+                return yield* Effect.callback<Response>((resume) => {
+                  init.signal?.addEventListener(
+                    "abort",
+                    () => {
+                      aborted = true
+                      // Interruption rejects the Promise, as an aborted fetch does.
+                      resume(Effect.interrupt)
+                    },
+                    { once: true }
+                  )
                   started.openUnsafe()
-                },
-                cancel() {
-                  aborted = init.signal?.aborted === true
-                  bodyClosed = true
-                },
-              },
-              { highWaterMark: 0 }
-            )
+                })
+              return new Response(
+                new ReadableStream(
+                  {
+                    pull() {
+                      started.openUnsafe()
+                    },
+                    cancel() {
+                      aborted = init.signal?.aborted === true
+                      bodyClosed = true
+                    },
+                  },
+                  { highWaterMark: 0 }
+                )
+              )
+            })
           )
-        })
+        )
         const fiber = yield* gateway
           .execute(command)
           .pipe(Effect.result, Effect.forkChild)
@@ -537,15 +539,13 @@ effectTest(
   "a response that arrives after the deadline is closed and reported as uncertain",
   () =>
     Effect.gen(function* () {
-      const context = yield* Effect.context()
-      const runPromise = Effect.runPromiseWith(context)
       const started = yield* Latch.make()
       const response = yield* Deferred.make<Response>()
       let bodyClosed = false
       // The fetcher ignores the abort signal, like a transport that answers late.
       const gateway = makeEnderdashGateway(() => {
         started.openUnsafe()
-        return Deferred.await(response).pipe(runPromise)
+        return Deferred.await(response).pipe(toPromise)
       })
       const fiber = yield* gateway
         .execute(command)

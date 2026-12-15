@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { eq } from "drizzle-orm"
 import { Deferred, Effect, Exit, Fiber, Latch } from "effect"
 
-import { effectDescribe } from "@/tests/effect-test"
+import { effectDescribe, toPromise } from "@/tests/effect-test"
 
 import {
   ShopFixture,
@@ -253,15 +253,13 @@ effectDescribe("shop workflows", ShopWorker.layer, (it) => {
     () =>
       Effect.gen(function* () {
         const fixture = yield* ShopFixture
-        const context = yield* Effect.context()
-        const runPromise = Effect.runPromiseWith(context)
         const started = yield* Latch.make()
         const written = yield* Deferred.make<string>()
         const database = makeShopDatabase(() => fixture.db)
         // D1 operations return Promises, so the fake runs the wait for the test's result here.
         const fiber = yield* databaseOperation("delayed-write", () => {
           started.openUnsafe()
-          return Deferred.await(written).pipe(runPromise)
+          return Deferred.await(written).pipe(toPromise)
         }).pipe(Effect.provideService(ShopDatabase, database), Effect.forkChild)
         yield* started.await
         const interruption = yield* fiber.pipe(
