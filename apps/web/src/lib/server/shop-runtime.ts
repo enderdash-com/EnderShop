@@ -1,15 +1,10 @@
-import { Effect, Layer, ManagedRuntime } from "effect"
+import { type Effect, Layer, ManagedRuntime } from "effect"
 import { SecureRandom } from "effect/crypto"
 
 import { getDb } from "./db"
 import { EnderdashGateway, makeEnderdashGateway } from "./enderdash"
 import { publicShopEffect } from "./shop-boundary"
-import {
-  ShopConfigurationError,
-  ShopDatabase,
-  ShopSettings,
-  makeShopDatabase,
-} from "./shop-services"
+import { ShopDatabase, ShopSettings, makeShopDatabase } from "./shop-services"
 import { StripeGateway, makeStripeGateway } from "./stripe-gateway"
 import { requireStringEnv } from "./worker-env"
 
@@ -30,12 +25,7 @@ const shopLayer = Layer.mergeAll(
 ).pipe(
   Layer.provideMerge(
     Layer.succeed(ShopSettings, {
-      require: (name) =>
-        Effect.try({
-          try: () => requireStringEnv(name),
-          catch: (cause) =>
-            ShopConfigurationError.make({ binding: name, cause }),
-        }),
+      require: requireStringEnv,
     })
   )
 )

@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Effect, Option, Record } from "effect"
 
 import { BASE_TIER_GROUPS, ULTRA_TIER_GROUPS } from "@/lib/server/shop-state"
 import { getShopProduct } from "@/lib/shop/catalog"
@@ -22,7 +22,7 @@ interface ResolvedProductConfig {
   }
 }
 
-const PRICE_ENV: Record<string, string> = {
+const PRICE_ENV: Record.ReadonlyRecord<string, string> = {
   prime: "STRIPE_PRICE_PRIME",
   elite: "STRIPE_PRICE_ELITE",
   apex: "STRIPE_PRICE_APEX",
@@ -34,12 +34,10 @@ const PRICE_ENV: Record<string, string> = {
   legend: "STRIPE_PRICE_LEGEND",
 }
 
-function buildCommands(product: ShopProduct): ServerProductConfig {
-  const priceEnvVar = PRICE_ENV[product.id]
-  if (!priceEnvVar) {
-    throw new Error(`Missing Stripe price mapping for product ${product.id}`)
-  }
-
+function buildCommands(
+  product: ShopProduct,
+  priceEnvVar: string
+): ServerProductConfig {
   if (product.kind === "base_rank") {
     return {
       grantCommands: [
@@ -80,13 +78,13 @@ export const resolveProductConfig = Effect.fn("Shop.resolveProductConfig")(
       })
     }
 
-    const commands = yield* Effect.try({
-      try: () => buildCommands(product),
-      catch: () =>
-        ShopInputError.make({
-          message: `Missing Stripe price mapping for product ${product.id}`,
-        }),
-    })
+    const priceEnvVar = Record.get(PRICE_ENV, product.id)
+    if (Option.isNone(priceEnvVar)) {
+      return yield* ShopInputError.make({
+        message: `Missing Stripe price mapping for product ${product.id}`,
+      })
+    }
+    const commands = buildCommands(product, priceEnvVar.value)
 
     const config: ResolvedProductConfig = {
       commands,

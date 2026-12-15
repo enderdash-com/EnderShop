@@ -8,18 +8,18 @@ import { SecureRandom } from "effect/crypto"
 import { getDb } from "@/lib/server/db"
 import { schema } from "@/lib/server/schema"
 import { reassignAnonymousUserData } from "@/lib/server/store"
-import { requireStringEnv } from "@/lib/server/worker-env"
+import { requireStringEnvNow } from "@/lib/server/worker-env"
 
 import { runShopEffect } from "./shop-runtime"
 
 const guestUuid = SecureRandom.SecureRandom.use((random) => random.uuidV4())
 
 function getBaseUrl() {
-  return requireStringEnv("BETTER_AUTH_URL")
+  return requireStringEnvNow("BETTER_AUTH_URL")
 }
 
 function getSecret() {
-  return requireStringEnv("BETTER_AUTH_SECRET")
+  return requireStringEnvNow("BETTER_AUTH_SECRET")
 }
 
 export const auth = betterAuth({
