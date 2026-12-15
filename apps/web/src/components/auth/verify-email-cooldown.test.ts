@@ -18,13 +18,9 @@ const adjustClockAtom = appRuntime.fn((duration: Duration.Input) =>
   TestClock.adjust(duration)
 )
 
-// The registry removes unmounted atoms in a scheduled task.
-const runScheduledTasks = Effect.promise(
-  () =>
-    new Promise((resolve) => {
-      setTimeout(resolve, 0)
-    })
-)
+// The registry removes unmounted atoms in a task on its setImmediate dispatcher. Yielding
+// queues this fiber behind that task.
+const runScheduledTasks = Effect.yieldNow
 
 function setup() {
   // React's default registry keeps unused atoms for 400 ms.

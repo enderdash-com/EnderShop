@@ -1,3 +1,4 @@
+import { expect } from "bun:test"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
@@ -50,9 +51,7 @@ test("legal metadata describes the document and uses the storefront origin", () 
     { property: "og:image", content: site.image },
     { name: "twitter:image", content: site.image },
   ])
-    assert.ok(
-      head.meta.some((actual) => JSON.stringify(actual) === JSON.stringify(tag))
-    )
+    expect(head.meta).toContainEqual(tag)
 })
 
 test("different storefronts do not canonicalize to the demo", () => {
