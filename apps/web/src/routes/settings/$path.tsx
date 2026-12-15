@@ -11,8 +11,7 @@ export const Route = createFileRoute("/settings/$path")({
         (view) => viewPaths.settings[view] === path
       )
     ) {
-      // oxlint-disable-next-line effect-native/no-throw -- TanStack Router handles a thrown notFound() in beforeLoad
-      throw notFound()
+      notFound({ throw: true })
     }
   },
   component: SettingsPage,

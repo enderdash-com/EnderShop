@@ -2,7 +2,7 @@ import { expect } from "bun:test"
 import assert from "node:assert/strict"
 
 import { eq } from "drizzle-orm"
-import { Effect, Exit, Fiber, Latch, Result, Schema } from "effect"
+import { Cause, Effect, Exit, Fiber, Latch, Result, Schema } from "effect"
 
 import { effectDescribe } from "@/tests/effect-test"
 
@@ -183,7 +183,11 @@ effectDescribe("Stripe webhooks", ShopWorker.layer, (it) => {
           Effect.provideServiceEffect(StripeGateway, makeStripeGateway())
         )
         assert.equal(response.status, 400)
-        const body: unknown = yield* Effect.promise(() => response.json())
+        const body: unknown = yield* Effect.tryPromise({
+          try: () => response.json(),
+          catch: (cause) =>
+            new Cause.UnknownError(cause, "Failed to read json in test"),
+        })
         assert.equal(typeof body, "object")
         const markers = yield* Effect.promise(() =>
           db.select().from(stripeEventTable)

@@ -9,8 +9,7 @@ export const Route = createFileRoute("/auth/$path")({
     if (
       !Struct.keys(viewPaths.auth).some((view) => viewPaths.auth[view] === path)
     ) {
-      // oxlint-disable-next-line effect-native/no-throw -- TanStack Router handles a thrown redirect() in beforeLoad
-      throw redirect({ to: "/" })
+      redirect({ throw: true, to: "/" })
     }
   },
   component: AuthPage,
