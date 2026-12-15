@@ -149,11 +149,6 @@
       // .oxlint-effect.json leaves tool configs and generated code out of the Effect migration.
       "files": ["**/*.d.ts", "**/*.gen.ts", "**/generated/**", "**/*.config.*"],
       "rules": { "eslint/no-restricted-properties": "off" }
-    },
-    {
-      // Root scripts run with plain Bun, and the root workspace does not install effect.
-      "files": ["scripts/**"],
-      "rules": { "effecttsgo/prefer-effect-record": "off" }
     }
   ],
   "rules": {

@@ -2,6 +2,8 @@
 // When you remove an exception, lower the matching baseline number.
 // See AGENTS.md, UI lint policy.
 
+import { Record } from "effect"
+
 interface ExceptionCounts {
   /** File globs in overrides that change a shadcn/* rule. */
   readonly overrideFiles: number
@@ -42,7 +44,7 @@ const coreRules = [
   "shadcn/require-static-classes",
 ]
 
-type JsonObject = Readonly<Record<string, unknown>>
+type JsonObject = Record.ReadonlyRecord<string, unknown>
 
 function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -130,7 +132,7 @@ export function countExceptions(
   return {
     overrideFiles: objects(root["overrides"])
       .filter((override) =>
-        Object.keys(isObject(override["rules"]) ? override["rules"] : {}).some(
+        Record.keys(isObject(override["rules"]) ? override["rules"] : {}).some(
           (rule) => rule.startsWith("shadcn/")
         )
       )
@@ -155,16 +157,12 @@ export function countExceptions(
   }
 }
 
-function isCounterName(key: string): key is keyof ExceptionCounts {
-  return Object.hasOwn(baseline, key)
-}
-
 export function compareWithBaseline(
   counts: ExceptionCounts,
   limits: ExceptionCounts
 ): ReadonlyArray<string> {
-  return Object.keys(limits)
-    .filter((key) => isCounterName(key))
+  return Record.keys(limits)
+    .filter((key) => Record.has(baseline, key))
     .flatMap((key) => {
       if (counts[key] > limits[key]) {
         return [

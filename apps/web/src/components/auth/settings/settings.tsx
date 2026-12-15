@@ -9,6 +9,7 @@ import {
   TabsTrigger,
 } from "@workspace/ui/components/tabs"
 import { cn } from "cn"
+import { Struct } from "effect"
 import { Shield, User2 } from "lucide-react"
 import { useMemo } from "react"
 
@@ -49,7 +50,11 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
       viewPaths.settings,
       ...plugins.map((plugin) => plugin.viewPaths?.settings),
     ]
-      .flatMap((source) => Object.entries(source ?? {}))
+      .flatMap((source) =>
+        source === undefined
+          ? []
+          : Struct.keys(source).map((key) => [key, source[key]] as const)
+      )
       .find(([, segment]) => segment === path)
 
     return match?.[0] as SettingsView | undefined
@@ -60,7 +65,11 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
       viewPaths.settings,
       ...plugins.map((plugin) => plugin.viewPaths?.settings),
     ]
-      .flatMap((source) => Object.values(source ?? {}))
+      .flatMap((source) =>
+        source === undefined
+          ? []
+          : Struct.keys(source).map((key) => source[key])
+      )
       .join(", ")
     throw new Error(
       `[Better Auth UI] Unknown settings path "${path}". Valid paths are: ${validPaths}`
