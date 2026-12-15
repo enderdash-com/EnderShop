@@ -28,9 +28,9 @@
 - The Effect pass also bans control flow that bypasses typed errors, in source and tests:
   - `effect-native/no-throw`: fail with a `Schema.TaggedError` through `Effect.fail` instead of `throw`.
   - `effect-native/no-try`: use `Effect.try`, `Effect.tryPromise`, `Result.try` or `Effect.ensuring` instead of `try`/`catch`/`finally`.
-  - `promise/prefer-await-to-then`: compose Effects instead of `.then`, `.catch` and `.finally` chains. Ignore the rule's hint about `await`. The rule also flags `Effect.catch`; use `Effect.catchTag` or `Effect.catchIf`.
+  - `effect-native/no-promise-chain`: compose Effects instead of `.then`, `.catch` and `.finally` chains. The rule checks returned chains and allows `Effect.catch` and `Stream.catch`.
 
-  The first two come from the oxlint JS plugin in `lint/effect-native.mjs`. Keep a `throw` or `try` only where an outside API requires it, with a line exception that gives the reason, such as `throw redirect()` in a TanStack Router `beforeLoad`.
+  All three come from the oxlint JS plugin in `lint/effect-native.mjs`. Keep a `throw` or `try` only where an outside API requires it, with a line exception that gives the reason, such as `throw redirect()` in a TanStack Router `beforeLoad`.
 
 ## React conventions
 

@@ -1,4 +1,4 @@
-import { Context, Effect, Schema } from "effect"
+import { Context, Effect, Fiber, Latch, Schema } from "effect"
 
 import { ShopSettings } from "./shop-services"
 import type { ShopConfigurationError } from "./shop-services"
@@ -126,10 +126,12 @@ export const makeEnderdashGateway = Effect.fnUntraced(function* (
           Effect.sync(() => new AbortController()),
           (controller) =>
             Effect.gen(function* () {
+              const expired = yield* Latch.make()
               yield* Effect.sleep("10 seconds").pipe(
                 Effect.andThen(
                   Effect.sync(() => {
                     controller.abort()
+                    expired.openUnsafe()
                   })
                 ),
                 Effect.interruptible,
@@ -138,9 +140,7 @@ export const makeEnderdashGateway = Effect.fnUntraced(function* (
               const body = yield* encodeRequestBody(input).pipe(
                 Effect.mapError(failure)
               )
-              // The promise itself closes a response that arrives after an
-              // abort, because an interrupted fiber no longer observes it.
-              const result = yield* Effect.tryPromise({
+              const fetchResponse = Effect.tryPromise({
                 try: () =>
                   fetcher(
                     `${baseUrl.replace(/\/$/u, "")}/api/http/servers/${operation}`,
@@ -153,109 +153,107 @@ export const makeEnderdashGateway = Effect.fnUntraced(function* (
                       body,
                       signal: controller.signal,
                     }
-                  ).then((fetched) =>
-                    controller.signal.aborted
-                      ? Promise.resolve(fetched.body?.cancel())
-                          .catch(() => {})
-                          .then(() => {
-                            controller.signal.throwIfAborted()
-                            return fetched
-                          })
-                      : fetched
                   ),
                 catch: failure,
               })
-              return yield* Effect.acquireUseRelease(
-                Effect.sync(() => {
+              // An interrupted read can outlive its request if the fetcher ignores
+              // abort. Register the reader in the request scope so a late response
+              // closes immediately, even when the scope has already closed.
+              const acquire = Effect.acquireRelease(
+                Effect.gen(function* () {
+                  const result = yield* fetchResponse
                   const reader:
                     | ReadableStreamDefaultReader<Uint8Array>
                     | undefined = result.body?.getReader()
-                  const abort = () => {
-                    void reader?.cancel().catch(() => {})
-                  }
-                  controller.signal.addEventListener("abort", abort, {
-                    once: true,
-                  })
-                  return { reader, abort }
+                  const cancel = reader
+                    ? yield* Effect.cached(
+                        Effect.tryPromise({
+                          try: () => reader.cancel(),
+                          catch: failure,
+                        }).pipe(Effect.ignore)
+                      )
+                    : Effect.void
+                  return { result, reader, cancel }
                 }),
-                ({ reader }) =>
-                  Effect.gen(function* () {
-                    yield* Effect.try({
-                      try: () => {
-                        controller.signal.throwIfAborted()
-                      },
-                      catch: failure,
-                    })
-                    if (!result.ok) {
-                      const uncertain =
-                        submitted &&
-                        (result.status >= 500 || result.status === 408)
-                      return yield* EnderdashError.make({
-                        operation,
-                        reason: uncertain ? "transport" : "rejected",
-                        uncertain,
-                        message: uncertain
-                          ? "Enderdash could not confirm the command result."
-                          : "Enderdash rejected the request.",
+                ({ reader, cancel }) =>
+                  cancel.pipe(
+                    Effect.ensuring(
+                      Effect.sync(() => {
+                        reader?.releaseLock()
                       })
-                    }
-                    let bytes = 0
-                    let text = ""
-                    const decoder = new TextDecoder()
-                    if (reader)
-                      for (;;) {
-                        const chunk = yield* Effect.tryPromise({
-                          try: () => reader.read(),
-                          catch: failure,
-                        })
-                        yield* Effect.try({
-                          try: () => {
-                            controller.signal.throwIfAborted()
-                          },
-                          catch: failure,
-                        })
-                        if (chunk.done) break
-                        bytes += chunk.value.byteLength
-                        if (bytes > 1024 * 1024)
-                          return yield* EnderdashError.make({
-                            operation,
-                            reason: "response",
-                            uncertain: submitted,
-                            message:
-                              "Enderdash returned an oversized response.",
-                          })
-                        text += decoder.decode(chunk.value, { stream: true })
-                      }
-                    return yield* Schema.decodeEffect(
-                      Schema.fromJsonString(schema)
-                    )(text + decoder.decode()).pipe(
-                      Effect.mapError((cause) =>
-                        EnderdashError.make({
-                          operation,
-                          reason: "response",
-                          uncertain: submitted,
-                          message: "Enderdash returned an invalid response.",
-                          cause,
-                        })
-                      )
                     )
-                  }),
-                ({ reader, abort }) =>
-                  Effect.gen(function* () {
-                    controller.signal.removeEventListener("abort", abort)
-                    if (!reader) return
-                    yield* Effect.tryPromise({
-                      try: () => reader.cancel(),
-                      catch: failure,
-                    }).pipe(
-                      Effect.ignore,
-                      Effect.ensuring(
-                        Effect.sync(() => {
-                          reader.releaseLock()
-                        })
-                      )
-                    )
+                  )
+              )
+              // Never detach a submitted command. Its outcome must settle first.
+              const { result, reader, cancel } = yield* submitted
+                ? acquire
+                : acquire.pipe(
+                    Effect.forkDetach({ startImmediately: true }),
+                    Effect.flatMap(Fiber.join)
+                  )
+              if (reader) {
+                yield* expired.await.pipe(
+                  Effect.interruptible,
+                  Effect.andThen(Effect.uninterruptible(cancel)),
+                  Effect.forkScoped
+                )
+              }
+              yield* Effect.try({
+                try: () => {
+                  controller.signal.throwIfAborted()
+                },
+                catch: failure,
+              })
+              if (!result.ok) {
+                const uncertain =
+                  submitted && (result.status >= 500 || result.status === 408)
+                return yield* EnderdashError.make({
+                  operation,
+                  reason: uncertain ? "transport" : "rejected",
+                  uncertain,
+                  message: uncertain
+                    ? "Enderdash could not confirm the command result."
+                    : "Enderdash rejected the request.",
+                })
+              }
+              let bytes = 0
+              let text = ""
+              const decoder = new TextDecoder()
+              if (reader)
+                for (;;) {
+                  const chunk = yield* Effect.tryPromise({
+                    try: () => reader.read(),
+                    catch: failure,
                   })
+                  yield* Effect.try({
+                    try: () => {
+                      controller.signal.throwIfAborted()
+                    },
+                    catch: failure,
+                  })
+                  if (chunk.done) break
+                  bytes += chunk.value.byteLength
+                  if (bytes > 1024 * 1024)
+                    return yield* EnderdashError.make({
+                      operation,
+                      reason: "response",
+                      uncertain: submitted,
+                      message: "Enderdash returned an oversized response.",
+                    })
+                  text += decoder.decode(chunk.value, { stream: true })
+                }
+              return yield* Schema.decodeEffect(Schema.fromJsonString(schema))(
+                text + decoder.decode()
+              ).pipe(
+                Effect.mapError((cause) =>
+                  EnderdashError.make({
+                    operation,
+                    reason: "response",
+                    uncertain: submitted,
+                    message: "Enderdash returned an invalid response.",
+                    cause,
+                  })
+                )
               )
             }),
           (controller) =>

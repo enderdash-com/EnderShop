@@ -142,7 +142,7 @@
   "rules": {
     "effect-native/no-throw": "error",
     "effect-native/no-try": "error",
-    "promise/prefer-await-to-then": "error",
+    "effect-native/no-promise-chain": "error",
     "eslint/class-methods-use-this": [
       "error",
       { "ignoreOverrideMethods": true, "ignoreClassesWithImplements": "all" }
@@ -175,7 +175,6 @@
     "import/no-mutable-exports": "error",
     "oxc/bad-bitwise-operator": "error",
     "oxc/no-const-enum": "error",
-    "promise/prefer-await-to-then": "error",
     "promise/prefer-catch": "error",
     "promise/spec-only": "error",
     "react/no-redundant-should-component-update": "error",

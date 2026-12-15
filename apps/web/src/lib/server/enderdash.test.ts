@@ -478,7 +478,8 @@ for (const phase of ["headers", "body"]) {
         const started = yield* Latch.make()
         let requests = 0
         let aborted = false
-        let bodyClosed = false
+        const closing = yield* Latch.make()
+        const closed = yield* Latch.make()
         // The fetcher returns a Promise. The headers phase waits for the abort signal through
         // Effect.callback, and the body phase answers with a stream that never ends.
         const gateway = yield* makeEnderdashGateway((_url, init) =>
@@ -506,7 +507,8 @@ for (const phase of ["headers", "body"]) {
                     },
                     cancel() {
                       aborted = init.signal?.aborted === true
-                      bodyClosed = true
+                      closing.openUnsafe()
+                      return toPromise(closed.await)
                     },
                   },
                   { highWaterMark: 0 }
@@ -522,6 +524,12 @@ for (const phase of ["headers", "body"]) {
         yield* TestClock.adjust("9 seconds")
         assert.equal(aborted, false)
         yield* TestClock.adjust("1 second")
+        if (phase === "body") {
+          yield* closing.await
+          // The deadline ended the read, but the stream still owns the reader.
+          assert.equal(fiber.pollUnsafe(), undefined)
+          yield* closed.open
+        }
         const outcome = yield* Fiber.join(fiber)
         assert.ok(Result.isFailure(outcome))
         assert.equal(outcome.failure._tag, "EnderdashError")
@@ -529,7 +537,6 @@ for (const phase of ["headers", "body"]) {
         assert.equal(outcome.failure.uncertain, true)
         assert.equal(requests, 1)
         assert.equal(aborted, true)
-        if (phase === "body") assert.equal(bodyClosed, true)
       }),
     { layer: settings, testServices: true }
   )
