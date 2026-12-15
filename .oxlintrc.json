@@ -134,18 +134,6 @@
       }
     },
     {
-      // Gateway methods read ShopSettings from the caller on purpose, so
-      // concurrent requests keep their own credentials and targets. The
-      // isolation tests in enderdash.test.ts cover this.
-      "files": [
-        "apps/web/src/lib/server/enderdash.ts",
-        "apps/web/src/lib/server/stripe-gateway.ts"
-      ],
-      "rules": {
-        "effecttsgo/leaking-requirements": "off"
-      }
-    },
-    {
       // .oxlint-effect.json leaves tool configs and generated code out of the Effect migration.
       "files": ["**/*.d.ts", "**/*.gen.ts", "**/generated/**", "**/*.config.*"],
       "rules": { "eslint/no-restricted-properties": "off" }

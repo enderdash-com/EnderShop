@@ -1,7 +1,7 @@
 import { Context, Effect, Schema } from "effect"
 
-import { setting } from "./shop-services"
-import type { ShopConfigurationError, ShopSettings } from "./shop-services"
+import { ShopSettings } from "./shop-services"
+import type { ShopConfigurationError } from "./shop-services"
 
 interface ExecuteConsoleCommandInput {
   command: string
@@ -75,37 +75,33 @@ export class EnderdashGateway extends Context.Service<
   {
     readonly execute: (
       input: ExecuteConsoleCommandInput
-    ) => Effect.Effect<
-      typeof commandResponseSchema.Type,
-      GatewayFailure,
-      ShopSettings
-    >
+    ) => Effect.Effect<typeof commandResponseSchema.Type, GatewayFailure>
     readonly resolve: (
       username: string
-    ) => Effect.Effect<LuckPermsLookup | null, GatewayFailure, ShopSettings>
+    ) => Effect.Effect<LuckPermsLookup | null, GatewayFailure>
     readonly snapshot: (input: {
       username?: string
       uuid?: string
-    }) => Effect.Effect<
-      typeof snapshotSchema.Type | null,
-      GatewayFailure,
-      ShopSettings
-    >
+    }) => Effect.Effect<typeof snapshotSchema.Type | null, GatewayFailure>
   }
 >()("web/lib/server/enderdash/EnderdashGateway") {}
 
-const target = Effect.gen(function* () {
-  return {
-    organizationId: yield* setting("ENDERDASH_ORGANIZATION_ID"),
-    serverId: yield* setting("ENDERDASH_SERVER_ID"),
-  }
-})
-
 type EnderdashFetch = (url: string, init: RequestInit) => Promise<Response>
 
-export function makeEnderdashGateway(
+/**
+ * Builds the gateway from the caller's ShopSettings. Settings are read when
+ * an operation runs, so building the gateway needs no credentials.
+ */
+export const makeEnderdashGateway = Effect.fnUntraced(function* (
   fetcher: EnderdashFetch = fetch
-): Context.Service.Shape<typeof EnderdashGateway> {
+) {
+  const settings = yield* ShopSettings
+  const target = Effect.gen(function* () {
+    return {
+      organizationId: yield* settings.require("ENDERDASH_ORGANIZATION_ID"),
+      serverId: yield* settings.require("ENDERDASH_SERVER_ID"),
+    }
+  })
   const request = <TValue>(
     operation: string,
     input: object,
@@ -113,8 +109,8 @@ export function makeEnderdashGateway(
     submitted: boolean
   ) =>
     Effect.gen(function* () {
-      const baseUrl = yield* setting("ENDERDASH_BASE_URL")
-      const apiKey = yield* setting("ENDERDASH_API_KEY")
+      const baseUrl = yield* settings.require("ENDERDASH_BASE_URL")
+      const apiKey = yield* settings.require("ENDERDASH_API_KEY")
       const failure = (cause: unknown) =>
         Schema.is(EnderdashError)(cause)
           ? cause
@@ -325,8 +321,8 @@ export function makeEnderdashGateway(
           })
         return result.result
       }),
-  }
-}
+  } satisfies Context.Service.Shape<typeof EnderdashGateway>
+})
 
 export const executeEnderdashConsoleCommand = (
   input: ExecuteConsoleCommandInput

@@ -10,7 +10,7 @@ import {
   ShopSettings,
   makeShopDatabase,
 } from "./shop-services"
-import { StripeGateway, stripeGateway } from "./stripe-gateway"
+import { StripeGateway, makeStripeGateway } from "./stripe-gateway"
 import { requireStringEnv } from "./worker-env"
 
 export type ShopServices =
@@ -24,16 +24,20 @@ export type ShopServices =
 // profile must not require a Stripe key or Enderdash credentials.
 const shopLayer = Layer.mergeAll(
   Layer.succeed(ShopDatabase, makeShopDatabase(getDb)),
-  Layer.succeed(ShopSettings, {
-    require: (name) =>
-      Effect.try({
-        try: () => requireStringEnv(name),
-        catch: (cause) => ShopConfigurationError.make({ binding: name, cause }),
-      }),
-  }),
-  Layer.succeed(EnderdashGateway, makeEnderdashGateway()),
-  Layer.succeed(StripeGateway, stripeGateway),
+  Layer.effect(EnderdashGateway, makeEnderdashGateway()),
+  Layer.effect(StripeGateway, makeStripeGateway()),
   SecureRandom.layerWebCrypto
+).pipe(
+  Layer.provideMerge(
+    Layer.succeed(ShopSettings, {
+      require: (name) =>
+        Effect.try({
+          try: () => requireStringEnv(name),
+          catch: (cause) =>
+            ShopConfigurationError.make({ binding: name, cause }),
+        }),
+    })
+  )
 )
 
 export function runShopEffect<TValue, TError>(

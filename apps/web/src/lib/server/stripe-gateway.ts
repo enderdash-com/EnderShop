@@ -1,8 +1,8 @@
 import { Context, Effect, Schema } from "effect"
 import { Stripe } from "stripe"
 
-import { setting } from "./shop-services"
-import type { ShopConfigurationError, ShopSettings } from "./shop-services"
+import { ShopSettings } from "./shop-services"
+import type { ShopConfigurationError } from "./shop-services"
 
 // Preserve the existing API contract through the SDK's per-request version option.
 const requestOptions = {
@@ -61,51 +61,37 @@ export class StripeGateway extends Context.Service<
   {
     readonly checkout: (
       params: Stripe.Checkout.SessionCreateParams
-    ) => Effect.Effect<
-      Pick<Stripe.Checkout.Session, "url">,
-      StripeFailure,
-      ShopSettings
-    >
+    ) => Effect.Effect<Pick<Stripe.Checkout.Session, "url">, StripeFailure>
     readonly portal: (
       params: Stripe.BillingPortal.SessionCreateParams
-    ) => Effect.Effect<
-      Pick<Stripe.BillingPortal.Session, "url">,
-      StripeFailure,
-      ShopSettings
-    >
+    ) => Effect.Effect<Pick<Stripe.BillingPortal.Session, "url">, StripeFailure>
     readonly subscriptions: (
       params: Stripe.SubscriptionListParams
-    ) => Effect.Effect<
-      ReadonlyArray<StripeSubscriptionRecord>,
-      StripeFailure,
-      ShopSettings
-    >
-    readonly cancel: (
-      id: string
-    ) => Effect.Effect<void, StripeFailure, ShopSettings>
+    ) => Effect.Effect<ReadonlyArray<StripeSubscriptionRecord>, StripeFailure>
+    readonly cancel: (id: string) => Effect.Effect<void, StripeFailure>
     readonly sessions: (
       params: Stripe.Checkout.SessionListParams
-    ) => Effect.Effect<
-      ReadonlyArray<StripeCheckoutRecord>,
-      StripeFailure,
-      ShopSettings
-    >
+    ) => Effect.Effect<ReadonlyArray<StripeCheckoutRecord>, StripeFailure>
     readonly verify: (
       payload: string,
       signature: string
     ) => Effect.Effect<
       Stripe.Event,
-      WebhookSignatureError | ShopConfigurationError,
-      ShopSettings
+      WebhookSignatureError | ShopConfigurationError
     >
   }
 >()("web/lib/server/stripe-gateway/StripeGateway") {}
 
-export function makeStripeGateway(
+/**
+ * Builds the gateway from the caller's ShopSettings. Settings are read when
+ * an operation runs, so building the gateway needs no credentials.
+ */
+export const makeStripeGateway = Effect.fnUntraced(function* (
   fetcher?: Parameters<typeof Stripe.createFetchHttpClient>[0]
-): Context.Service.Shape<typeof StripeGateway> {
+) {
+  const settings = yield* ShopSettings
   const client = Effect.gen(function* () {
-    const secret = yield* setting("STRIPE_SECRET_KEY")
+    const secret = yield* settings.require("STRIPE_SECRET_KEY")
     return new Stripe(secret, {
       httpClient: Stripe.createFetchHttpClient(fetcher),
       // A lost acknowledgement can follow a successful payment mutation. Recovery
@@ -156,7 +142,7 @@ export function makeStripeGateway(
     verify: (payload, signature) =>
       Effect.gen(function* () {
         const stripe = yield* client
-        const secret = yield* setting("STRIPE_WEBHOOK_SECRET")
+        const secret = yield* settings.require("STRIPE_WEBHOOK_SECRET")
         return yield* Effect.tryPromise({
           try: () =>
             stripe.webhooks.constructEventAsync(
@@ -169,7 +155,5 @@ export function makeStripeGateway(
           catch: (cause) => WebhookSignatureError.make({ cause }),
         })
       }),
-  }
-}
-
-export const stripeGateway = makeStripeGateway()
+  } satisfies Context.Service.Shape<typeof StripeGateway>
+})

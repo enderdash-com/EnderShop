@@ -22,7 +22,7 @@ import {
 } from "./shop-services"
 import { getCustomerProfile } from "./store"
 import { handleStripeWebhook, processStripeEvent } from "./stripe"
-import { StripeGateway, stripeGateway } from "./stripe-gateway"
+import { StripeGateway, makeStripeGateway } from "./stripe-gateway"
 
 const withFixture = { layer: ShopFixture.layer }
 const marker = Effect.fn("marker")(function* (id: string) {
@@ -180,7 +180,7 @@ effectDescribe("Stripe webhooks", ShopWorker.layer, (it) => {
           headers: { "stripe-signature": "invalid" },
         })
         const response = yield* handleStripeWebhook(request).pipe(
-          Effect.provideService(StripeGateway, stripeGateway)
+          Effect.provideServiceEffect(StripeGateway, makeStripeGateway())
         )
         assert.equal(response.status, 400)
         const body: unknown = yield* Effect.promise(() => response.json())
@@ -268,7 +268,7 @@ effectDescribe("Stripe webhooks", ShopWorker.layer, (it) => {
         const failure = yield* handleStripeWebhook(
           new Request("https://shop.example", { method: "POST", body: "{}" })
         ).pipe(
-          Effect.provideService(StripeGateway, stripeGateway),
+          Effect.provideServiceEffect(StripeGateway, makeStripeGateway()),
           Effect.provideService(ShopSettings, {
             require: (binding) =>
               Effect.fail(

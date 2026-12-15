@@ -60,7 +60,7 @@ effectTest(
   () =>
     Effect.gen(function* () {
       const requests: Array<{ url: string; init: RequestInit }> = []
-      const gateway = makeEnderdashGateway((url, init) => {
+      const gateway = yield* makeEnderdashGateway((url, init) => {
         requests.push({ url, init })
         if (url.endsWith("executeConsoleCommand"))
           return Promise.resolve(Response.json(executeResult))
@@ -143,7 +143,7 @@ effectTest(
   () =>
     Effect.gen(function* () {
       let attempts = 0
-      const gateway = makeEnderdashGateway(() => {
+      const gateway = yield* makeEnderdashGateway(() => {
         attempts++
         return Promise.reject(new Error("lost connection"))
       })
@@ -160,7 +160,7 @@ effectTest(
   "explicit command rejection and invalid response shape remain different failures",
   () =>
     Effect.gen(function* () {
-      const rejected = makeEnderdashGateway(() =>
+      const rejected = yield* makeEnderdashGateway(() =>
         Promise.resolve(
           Response.json({
             ...executeResult,
@@ -176,7 +176,7 @@ effectTest(
         uncertain: false,
         message: "Server offline",
       })
-      const invalid = makeEnderdashGateway(() =>
+      const invalid = yield* makeEnderdashGateway(() =>
         Promise.resolve(
           Response.json({ ...executeResult, commandResult: "wrong" })
         )
@@ -196,7 +196,7 @@ effectTest(
   () =>
     Effect.gen(function* () {
       let closed = false
-      const gateway = makeEnderdashGateway(() =>
+      const gateway = yield* makeEnderdashGateway(() =>
         Promise.resolve(
           new Response(
             new ReadableStream({
@@ -221,7 +221,7 @@ effectTest(
     Effect.gen(function* () {
       const started = yield* Latch.make()
       let closed = false
-      const gateway = makeEnderdashGateway(() =>
+      const gateway = yield* makeEnderdashGateway(() =>
         Promise.resolve(
           new Response(
             new ReadableStream(
@@ -261,7 +261,7 @@ effectTest(
   () =>
     Effect.gen(function* () {
       let closed = false
-      const gateway = makeEnderdashGateway(() =>
+      const gateway = yield* makeEnderdashGateway(() =>
         Promise.resolve(
           new Response(
             new ReadableStream({
@@ -291,7 +291,7 @@ effectTest(
     Effect.gen(function* () {
       const commands: Array<string> = []
       // The gateway takes a Promise-based fetcher, so the fake runs its decoding Effect here.
-      const gateway = makeEnderdashGateway((_url, init) =>
+      const gateway = yield* makeEnderdashGateway((_url, init) =>
         toPromise(
           Effect.gen(function* () {
             const input = yield* decodeCommandBody(init.body)
@@ -323,11 +323,10 @@ effectTest(
 effectTest("configuration failures occur before contacting Enderdash", () =>
   Effect.gen(function* () {
     let contacted = false
-    const gateway = makeEnderdashGateway(() => {
+    const gateway = yield* makeEnderdashGateway(() => {
       contacted = true
       return Promise.resolve(Response.json(executeResult))
-    })
-    const result = gateway.execute(command).pipe(
+    }).pipe(
       Effect.provideService(ShopSettings, {
         require: (binding) =>
           Effect.fail(
@@ -338,7 +337,7 @@ effectTest("configuration failures occur before contacting Enderdash", () =>
           ),
       })
     )
-    const failure = yield* Effect.flip(result)
+    const failure = yield* Effect.flip(gateway.execute(command))
     expect(failure).toMatchObject({ binding: "ENDERDASH_BASE_URL" })
     assert.equal(contacted, false)
   })
@@ -351,7 +350,7 @@ effectTest(
       const started = yield* Latch.make()
       const cancelling = yield* Latch.make()
       const closed = yield* Latch.make()
-      const gateway = makeEnderdashGateway(() =>
+      const gateway = yield* makeEnderdashGateway(() =>
         Promise.resolve(
           new Response(
             new ReadableStream(
@@ -388,7 +387,7 @@ effectTest(
       const started = yield* Latch.make()
       const response = yield* Deferred.make<Response>()
       // The fetcher returns a Promise, so it runs the wait for the test's response here.
-      const gateway = makeEnderdashGateway(() => {
+      const gateway = yield* makeEnderdashGateway(() => {
         started.openUnsafe()
         return Deferred.await(response).pipe(toPromise)
       })
@@ -419,17 +418,17 @@ effectTest(
         key: string | null
         body: RequestInit["body"]
       }> = []
-      const gateway = makeEnderdashGateway((_url, init) => {
+      const fetcher = (_url: string, init: RequestInit) => {
         requests.push({
           key: new Headers(init.headers).get("X-API-Key"),
           body: init.body,
         })
         return Promise.resolve(Response.json({ ...envelope, lookup: null }))
-      })
+      }
       yield* Effect.forEach(
         ["first", "second"],
         (request) =>
-          gateway.resolve("Player").pipe(
+          makeEnderdashGateway(fetcher).pipe(
             Effect.provideService(ShopSettings, {
               require: (binding) =>
                 Effect.succeed(
@@ -437,7 +436,8 @@ effectTest(
                     ? "https://dashboard.example"
                     : `${request}:${binding}`
                 ),
-            })
+            }),
+            Effect.flatMap((gateway) => gateway.resolve("Player"))
           ),
         { concurrency: "unbounded" }
       )
@@ -481,7 +481,7 @@ for (const phase of ["headers", "body"]) {
         let bodyClosed = false
         // The fetcher returns a Promise. The headers phase waits for the abort signal through
         // Effect.callback, and the body phase answers with a stream that never ends.
-        const gateway = makeEnderdashGateway((_url, init) =>
+        const gateway = yield* makeEnderdashGateway((_url, init) =>
           toPromise(
             Effect.gen(function* () {
               requests++
@@ -543,7 +543,7 @@ effectTest(
       const response = yield* Deferred.make<Response>()
       let bodyClosed = false
       // The fetcher ignores the abort signal, like a transport that answers late.
-      const gateway = makeEnderdashGateway(() => {
+      const gateway = yield* makeEnderdashGateway(() => {
         started.openUnsafe()
         return Deferred.await(response).pipe(toPromise)
       })
@@ -577,7 +577,7 @@ effectTest(
   () =>
     Effect.gen(function* () {
       let attempts = 0
-      const gateway = makeEnderdashGateway(() => {
+      const gateway = yield* makeEnderdashGateway(() => {
         attempts++
         return Promise.resolve(new Response(null, { status: 204 }))
       })

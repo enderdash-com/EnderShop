@@ -32,7 +32,7 @@ effectTest(
   () =>
     Effect.gen(function* () {
       const calls: Array<{ method: string | undefined; path: string }> = []
-      const gateway = gatewayWith((url, init) => {
+      const gateway = yield* gatewayWith((url, init) => {
         assert.equal(
           new Headers(init?.headers).get("stripe-version"),
           "2026-03-25.dahlia"
@@ -81,14 +81,14 @@ effectTest(
         require: (name: string) =>
           Effect.succeed(name === "STRIPE_WEBHOOK_SECRET" ? secret : "sk_test"),
       }
-      const gateway = makeStripeGateway()
+      const gateway = yield* makeStripeGateway().pipe(
+        Effect.provideService(ShopSettings, webhookSettings)
+      )
       const signature = yield* Effect.promise(() =>
         Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret })
       )
       const verify = (body: string, header: string) =>
-        gateway
-          .verify(body, header)
-          .pipe(Effect.provideService(ShopSettings, webhookSettings))
+        gateway.verify(body, header)
       const verified = yield* verify(payload, signature)
       assert.deepEqual(verified, event)
       const tampered = yield* Effect.flip(
@@ -114,7 +114,7 @@ effectTest(
   () =>
     Effect.gen(function* () {
       let calls = 0
-      const gateway = gatewayWith(() => {
+      const gateway = yield* gatewayWith(() => {
         calls++
         const response = new Response(
           new ReadableStream({
@@ -142,7 +142,7 @@ effectTest(
   () =>
     Effect.gen(function* () {
       let calls = 0
-      const gateway = gatewayWith((_url, init) => {
+      const gateway = yield* gatewayWith((_url, init) => {
         calls++
         assert.equal(init?.method, "POST")
         return Promise.resolve(
@@ -173,7 +173,7 @@ effectTest(
       const response = yield* Deferred.make<Response>()
       let calls = 0
       // The Stripe client's fetch returns a Promise, so the fake runs the wait for the test's response here.
-      const gateway = gatewayWith(() => {
+      const gateway = yield* gatewayWith(() => {
         calls++
         started.openUnsafe()
         return Deferred.await(response).pipe(toPromise)
