@@ -23,7 +23,9 @@
     },
     { "name": "@tanstack/query", "specifier": "@tanstack/eslint-plugin-query" },
     { "name": "drizzle", "specifier": "eslint-plugin-drizzle" },
-    { "name": "react-hooks-js", "specifier": "eslint-plugin-react-hooks" }
+    { "name": "react-hooks-js", "specifier": "eslint-plugin-react-hooks" },
+    // The effect-native rules match .oxlint-effect.json, so their line exceptions apply in both passes.
+    "./lint/effect-native.mjs"
   ],
   "settings": {
     "better-tailwindcss": {
@@ -50,7 +52,10 @@
     "builtin": true,
     "browser": true
   },
+  // lint/effect-native.mjs is the shared effect-native Oxlint plugin. Oxlint loads it as plain
+  // JavaScript with an untyped plugin API, so the type-aware rules here cannot check it.
   "ignorePatterns": [
+    "lint/effect-native.mjs",
     "**/.cloudflare/**",
     "**/.output/**",
     "**/.tanstack/**",
@@ -135,6 +140,9 @@
     }
   ],
   "rules": {
+    "effect-native/no-throw": "error",
+    "effect-native/no-try": "error",
+    "promise/prefer-await-to-then": "error",
     "eslint/class-methods-use-this": [
       "error",
       { "ignoreOverrideMethods": true, "ignoreClassesWithImplements": "all" }
