@@ -51,6 +51,18 @@ jobs:
           CLOUDFLARE_PREVIEW_BUILD: ${{ github.event_name == 'pull_request' }}
         run: bun run build
 
+      - name: Restore previous production shop chunks
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: apps/web/.turbo/production-chunks
+          key: shop-chunks-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: shop-chunks-v1-
+      - name: Stage previous chunks for open tabs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: apps/web
+        run: python3 ../../scripts/stage_chunks.py
+
       - name: Validate Cloudflare artifact
         if: github.event_name != 'pull_request'
         working-directory: apps/web
