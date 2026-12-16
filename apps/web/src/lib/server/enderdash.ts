@@ -196,7 +196,18 @@ export const makeEnderdashGateway = Effect.fnUntraced(function* (
                 ? acquire
                 : acquire.pipe(
                     Effect.forkIn(gatewayScope, { startImmediately: true }),
-                    Effect.flatMap(Fiber.join)
+                    Effect.flatMap((pending) =>
+                      pending.pipe(
+                        Fiber.join,
+                        Effect.raceFirst(
+                          expired.await.pipe(
+                            Effect.andThen(() =>
+                              Effect.fail(failure(controller.signal.reason))
+                            )
+                          )
+                        )
+                      )
+                    )
                   )
               if (reader) {
                 yield* expired.await.pipe(

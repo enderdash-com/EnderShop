@@ -386,6 +386,44 @@ effectTest(
 )
 
 effectTest(
+  "a read times out before a transport that ignores abort returns and closes the late body",
+  () =>
+    Effect.gen(function* () {
+      const started = yield* Latch.make()
+      const submit = yield* FiberSet.makeRuntime()
+      const response = yield* Deferred.make<Response>()
+      // The fetcher returns a Promise, so it runs the wait for the test's response here.
+      const gateway = yield* makeEnderdashGateway(() => {
+        submit(started.open)
+        return Deferred.await(response).pipe(toPromise)
+      })
+      const fiber = yield* gateway
+        .resolve("Player")
+        .pipe(Effect.result, Effect.forkChild)
+      yield* started.await
+      yield* TestClock.adjust("10 seconds")
+      const outcome = yield* Fiber.join(fiber)
+      assert.ok(Result.isFailure(outcome))
+      assert.equal(outcome.failure._tag, "EnderdashError")
+      assert.equal(outcome.failure.reason, "transport")
+      assert.equal(outcome.failure.uncertain, false)
+      const closed = yield* Latch.make()
+      yield* Deferred.succeed(
+        response,
+        new Response(
+          new ReadableStream({
+            cancel() {
+              submit(closed.open)
+            },
+          })
+        )
+      )
+      yield* closed.await
+    }),
+  { layer: settings, testServices: true }
+)
+
+effectTest(
   "a late response after read cancellation is discarded and closed",
   () =>
     Effect.gen(function* () {
