@@ -51,7 +51,7 @@ export class ShopSettings extends Context.Service<
 >()("web/lib/server/shop-services/ShopSettings") {}
 
 export const setting = (name: string) =>
-  Effect.flatMap(ShopSettings, (settings) => settings.require(name))
+  ShopSettings.pipe(Effect.flatMap((settings) => settings.require(name)))
 
 type ShopDb = Result.Result.Success<ReturnType<typeof getDb>>
 
@@ -89,4 +89,6 @@ export const databaseOperation = <TValue>(
   operation: string,
   execute: (db: ShopDb) => PromiseLike<TValue>
 ) =>
-  Effect.flatMap(ShopDatabase, (database) => database.run(operation, execute))
+  ShopDatabase.pipe(
+    Effect.flatMap((database) => database.run(operation, execute))
+  )

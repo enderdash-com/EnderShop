@@ -6,6 +6,7 @@ import {
   Effect,
   Exit,
   Fiber,
+  FiberSet,
   Latch,
   Layer,
   Result,
@@ -222,6 +223,7 @@ effectTest(
   () =>
     Effect.gen(function* () {
       const started = yield* Latch.make()
+      const submit = yield* FiberSet.makeRuntime()
       let closed = false
       const gateway = yield* makeEnderdashGateway(() =>
         Promise.resolve(
@@ -229,7 +231,7 @@ effectTest(
             new ReadableStream(
               {
                 pull() {
-                  started.openUnsafe()
+                  submit(started.open)
                 },
                 // The stream waits for an asynchronous cancel, so the flag changes after a yield.
                 cancel: () =>
@@ -350,6 +352,7 @@ effectTest(
   () =>
     Effect.gen(function* () {
       const started = yield* Latch.make()
+      const submit = yield* FiberSet.makeRuntime()
       const cancelling = yield* Latch.make()
       const closed = yield* Latch.make()
       const gateway = yield* makeEnderdashGateway(() =>
@@ -358,11 +361,11 @@ effectTest(
             new ReadableStream(
               {
                 pull() {
-                  started.openUnsafe()
+                  submit(started.open)
                 },
                 // The stream API waits on a Promise, so cancellation runs the Latch wait here.
                 cancel() {
-                  cancelling.openUnsafe()
+                  submit(cancelling.open)
                   return toPromise(closed.await)
                 },
               },
@@ -387,10 +390,11 @@ effectTest(
   () =>
     Effect.gen(function* () {
       const started = yield* Latch.make()
+      const submit = yield* FiberSet.makeRuntime()
       const response = yield* Deferred.make<Response>()
       // The fetcher returns a Promise, so it runs the wait for the test's response here.
       const gateway = yield* makeEnderdashGateway(() => {
-        started.openUnsafe()
+        submit(started.open)
         return Deferred.await(response).pipe(toPromise)
       })
       const fiber = yield* Effect.forkChild(gateway.resolve("Player"))
@@ -402,7 +406,7 @@ effectTest(
         new Response(
           new ReadableStream({
             cancel() {
-              closed.openUnsafe()
+              submit(closed.open)
             },
           })
         )
@@ -454,11 +458,10 @@ effectTest(
           ),
         { concurrency: "unbounded" }
       )
+      assert.equal(received.length, 2)
       assert.deepEqual(
-        received.sort((left, right) =>
-          String(left.key).localeCompare(String(right.key))
-        ),
-        [
+        new Set(received),
+        new Set([
           {
             key: "first:ENDERDASH_API_KEY",
             organizationId: "first:ENDERDASH_ORGANIZATION_ID",
@@ -467,7 +470,7 @@ effectTest(
             key: "second:ENDERDASH_API_KEY",
             organizationId: "second:ENDERDASH_ORGANIZATION_ID",
           },
-        ]
+        ])
       )
     })
 )
@@ -478,6 +481,7 @@ for (const phase of ["headers", "body"]) {
     () =>
       Effect.gen(function* () {
         const started = yield* Latch.make()
+        const submit = yield* FiberSet.makeRuntime()
         let requests = 0
         let aborted = false
         const closing = yield* Latch.make()
@@ -499,17 +503,17 @@ for (const phase of ["headers", "body"]) {
                     },
                     { once: true }
                   )
-                  started.openUnsafe()
+                  submit(started.open)
                 })
               return new Response(
                 new ReadableStream(
                   {
                     pull() {
-                      started.openUnsafe()
+                      submit(started.open)
                     },
                     cancel() {
                       aborted = init.signal?.aborted === true
-                      closing.openUnsafe()
+                      submit(closing.open)
                       return toPromise(closed.await)
                     },
                   },
@@ -549,11 +553,12 @@ effectTest(
   () =>
     Effect.gen(function* () {
       const started = yield* Latch.make()
+      const submit = yield* FiberSet.makeRuntime()
       const response = yield* Deferred.make<Response>()
       let bodyClosed = false
       // The fetcher ignores the abort signal, like a transport that answers late.
       const gateway = yield* makeEnderdashGateway(() => {
-        started.openUnsafe()
+        submit(started.open)
         return Deferred.await(response).pipe(toPromise)
       })
       const fiber = yield* gateway

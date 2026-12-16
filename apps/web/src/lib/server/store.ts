@@ -6,7 +6,7 @@ import type { CustomerProfile } from "@/lib/shop/types"
 
 import { ShopInputError, databaseOperation } from "./shop-services"
 
-const nowIso = Effect.map(DateTime.now, DateTime.formatIso)
+const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso))
 
 function mapProfileRow(
   row:

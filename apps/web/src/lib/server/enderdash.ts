@@ -132,8 +132,7 @@ export const makeEnderdashGateway = Effect.fnUntraced(function* (
                 Effect.andThen(
                   Effect.sync(() => {
                     controller.abort()
-                    expired.openUnsafe()
-                  })
+                  }).pipe(Effect.andThen(expired.open))
                 ),
                 Effect.interruptible,
                 Effect.forkScoped
@@ -332,10 +331,11 @@ export const makeEnderdashGateway = Effect.fnUntraced(function* (
 
 export const executeEnderdashConsoleCommand = (
   input: ExecuteConsoleCommandInput
-) => Effect.flatMap(EnderdashGateway, (gateway) => gateway.execute(input))
+) => EnderdashGateway.pipe(Effect.flatMap((gateway) => gateway.execute(input)))
 export const resolveMinecraftUsername = (username: string) =>
-  Effect.flatMap(EnderdashGateway, (gateway) => gateway.resolve(username))
+  EnderdashGateway.pipe(Effect.flatMap((gateway) => gateway.resolve(username)))
 export const getLuckPermsSnapshot = (input: {
   username?: string
   uuid?: string
-}) => Effect.flatMap(EnderdashGateway, (gateway) => gateway.snapshot(input))
+}) =>
+  EnderdashGateway.pipe(Effect.flatMap((gateway) => gateway.snapshot(input)))

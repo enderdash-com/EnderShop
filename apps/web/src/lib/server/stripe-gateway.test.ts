@@ -7,6 +7,7 @@ import {
   Effect,
   Exit,
   Fiber,
+  FiberSet,
   Latch,
   Layer,
   Schema,
@@ -170,12 +171,13 @@ effectTest(
   () =>
     Effect.gen(function* () {
       const started = yield* Latch.make()
+      const submit = yield* FiberSet.makeRuntime()
       const response = yield* Deferred.make<Response>()
       let calls = 0
       // The Stripe client's fetch returns a Promise, so the fake runs the wait for the test's response here.
       const gateway = yield* gatewayWith(() => {
         calls++
-        started.openUnsafe()
+        submit(started.open)
         return Deferred.await(response).pipe(toPromise)
       })
       const fiber = yield* Effect.forkChild(
