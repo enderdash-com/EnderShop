@@ -5,7 +5,11 @@ import { Effect, Fiber, Schema } from "effect"
 import { effectTest } from "@/tests/effect-test"
 
 import { publicShopEffect } from "./shop-boundary"
-import { ShopInputError, ShopStoreError } from "./shop-services"
+import {
+  ShopInputError,
+  ShopStoreError,
+  ShopConfigurationError,
+} from "./shop-services"
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 
@@ -74,4 +78,16 @@ effectTest(
       yield* Fiber.interrupt(fiber)
       assert.equal(cleaned, true)
     })
+)
+
+effectTest("unexpected errors cannot expose their message to the browser", () =>
+  Effect.gen(function* () {
+    const failure = yield* Effect.fail(
+      ShopConfigurationError.make({
+        binding: "secret token",
+        cause: new Error("private"),
+      })
+    ).pipe(publicShopEffect, Effect.flip)
+    assert.equal(failure.message, "Shop operation failed.")
+  })
 )

@@ -21,7 +21,11 @@ import {
   ShopStoreError,
 } from "./shop-services"
 import { getCustomerProfile } from "./store"
-import { handleStripeWebhook, processStripeEvent } from "./stripe"
+import {
+  handleStripeWebhook,
+  processStripeEvent,
+  webhookFailureFields,
+} from "./stripe"
 import {
   StripeOperationError,
   StripeGateway,
@@ -124,6 +128,14 @@ effectDescribe("Stripe webhooks", ShopWorker.layer, (it) => {
         const failed = yield* processStripeEvent(event).pipe(Effect.result)
         assert.ok(Result.isFailure(failed))
         assert.equal(failed.failure._tag, "WebhookProcessingError")
+        assert.deepEqual(webhookFailureFields(failed.failure), {
+          eventId: event.id,
+          stage: "fulfillment",
+          marker: "released",
+          category: "failure",
+          completedCommands: 0,
+          uncertain: true,
+        })
         const released = yield* marker(event.id)
         assert.equal(released.length, 0)
         fixture.enderdash.execute = original

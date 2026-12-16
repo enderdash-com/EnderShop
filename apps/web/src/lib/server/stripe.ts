@@ -1,7 +1,8 @@
-import { DateTime, Effect, Exit, Option, Result, Schema } from "effect"
+import { Cause, DateTime, Effect, Exit, Option, Result, Schema } from "effect"
 import type Stripe from "stripe"
 
 import {
+  FulfillmentError,
   fulfillProductPurchase,
   revokeUltraGroup,
 } from "@/lib/server/fulfillment"
@@ -19,6 +20,7 @@ import {
 import { getShopProduct } from "@/lib/shop/catalog"
 import type { PurchaseRecord, ShopProduct } from "@/lib/shop/types"
 
+import { EnderdashError } from "./enderdash"
 import { ShopInputError } from "./shop-services"
 import { StripeGateway } from "./stripe-gateway"
 
@@ -265,6 +267,28 @@ export class WebhookProcessingError extends Schema.TaggedError<
   }
 }
 
+export function webhookFailureFields(error: WebhookProcessingError) {
+  const failure = Cause.squash(error.cause)
+  const fulfillment = Schema.is(FulfillmentError)(failure) ? failure : undefined
+  const command = fulfillment?.cause
+  return {
+    eventId: error.eventId,
+    stage: fulfillment
+      ? "fulfillment"
+      : Schema.is(SubscriptionRevocationError)(failure)
+        ? "revocation"
+        : "processing",
+    marker: "releaseFailure" in error ? "release-failed" : "released",
+    category: Cause.hasDies(error.cause)
+      ? "defect"
+      : Cause.hasInterruptsOnly(error.cause)
+        ? "interrupted"
+        : "failure",
+    ...(fulfillment && { completedCommands: fulfillment.completedCommands }),
+    ...(Schema.is(EnderdashError)(command) && { uncertain: command.uncertain }),
+  }
+}
+
 export const processStripeEvent = Effect.fn("Shop.processStripeEvent")(
   function* (event: Stripe.Event) {
     const shouldProcess = yield* recordStripeEvent({
@@ -326,8 +350,8 @@ export const handleStripeWebhook = Effect.fn("Shop.handleStripeWebhook")(
       Effect.map((body) => Response.json(body)),
       Effect.catchTag("WebhookProcessingError", (error) =>
         Effect.logError(
-          `[stripe] Failed to process event ${error.eventId}:`,
-          error
+          "Stripe webhook processing failed",
+          webhookFailureFields(error)
         ).pipe(
           Effect.as(Response.json({ error: error.message }, { status: 500 }))
         )

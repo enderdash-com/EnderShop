@@ -1,6 +1,10 @@
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 
-import { PublicShopError } from "./shop-services"
+import {
+  PublicShopError,
+  ShopInputError,
+  ShopStoreError,
+} from "./shop-services"
 
 /** Keep typed causes inside services; framework serializers can expose error properties. */
 export function publicShopEffect<TValue, TError, TContext>(
@@ -10,7 +14,9 @@ export function publicShopEffect<TValue, TError, TContext>(
     Effect.mapError((error) =>
       PublicShopError.make({
         message:
-          error instanceof Error ? error.message : "Shop operation failed.",
+          Schema.is(ShopInputError)(error) || Schema.is(ShopStoreError)(error)
+            ? error.message
+            : "Shop operation failed.",
       })
     )
   )
