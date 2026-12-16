@@ -1,3 +1,5 @@
+import assert from "node:assert/strict"
+
 import { BunServices } from "@effect/platform-bun"
 import { getTableName, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
@@ -151,7 +153,7 @@ const makeShopFixture = Effect.fn("makeShopFixture")(function* () {
     subscriptions: () => Effect.succeed([]),
     cancel: () => Effect.void,
     sessions: () => Effect.succeed([]),
-    verify: () => Effect.die("Unexpected signature verification"),
+    verify: () => assert.fail("Unexpected signature verification"),
   }
   const layer = (user: ShopUser | null = defaultUser) =>
     Layer.mergeAll(
