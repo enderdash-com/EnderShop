@@ -2,7 +2,8 @@
 // When you remove an exception, lower the matching baseline number.
 // See AGENTS.md, UI lint policy.
 
-import { Record } from "effect"
+import * as BunRuntime from "@effect/platform-bun/BunRuntime"
+import { Cause, Console, Effect, Record } from "effect"
 
 interface ExceptionCounts {
   /** File globs in overrides that change a shadcn/* rule. */
@@ -178,26 +179,34 @@ export function compareWithBaseline(
     })
 }
 
+const readText = (path: string) =>
+  Effect.tryPromise({
+    try: () => Bun.file(path).text(),
+    catch: (cause) => new Cause.UnknownError(cause, `Cannot read ${path}`),
+  })
+
 if (import.meta.main) {
-  const config: unknown = Bun.JSONC.parse(await Bun.file(configPath).text())
-  const sources = await Promise.all(
-    [...new Bun.Glob(sourceGlob).scanSync(".")]
-      .filter((path) => !path.includes("node_modules"))
-      .map((path) => Bun.file(path).text())
+  BunRuntime.runMain(
+    Effect.gen(function* () {
+      const configText = yield* readText(configPath)
+      const config: unknown = Bun.JSONC.parse(configText)
+      const read = (glob: string) =>
+        Effect.forEach(
+          [...new Bun.Glob(glob).scanSync(".")].filter(
+            (path) => !path.includes("node_modules")
+          ),
+          readText,
+          { concurrency: 16 }
+        )
+      const sources = yield* read(sourceGlob)
+      const stylesheets = yield* read(stylesheetGlob)
+      const problems = compareWithBaseline(
+        countExceptions(config, sources, stylesheets),
+        baseline
+      )
+      for (const problem of problems)
+        yield* Console.error(`UI lint exceptions: ${problem}`)
+      if (problems.length > 0) process.exitCode = 1
+    })
   )
-  const stylesheets = await Promise.all(
-    [...new Bun.Glob(stylesheetGlob).scanSync(".")]
-      .filter((path) => !path.includes("node_modules"))
-      .map((path) => Bun.file(path).text())
-  )
-  const problems = compareWithBaseline(
-    countExceptions(config, sources, stylesheets),
-    baseline
-  )
-  for (const problem of problems) {
-    process.stderr.write(`UI lint exceptions: ${problem}\n`)
-  }
-  if (problems.length > 0) {
-    process.exitCode = 1
-  }
 }
