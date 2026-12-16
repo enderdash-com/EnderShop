@@ -23,12 +23,16 @@ import {
 } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { Spinner } from "@workspace/ui/components/spinner"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import { useRef } from "react"
 import type { ComponentProps, FormEvent, ReactNode } from "react"
 
-import { appRuntime, tryClientPromise } from "@/lib/atom-runtime"
+import {
+  appRuntime,
+  ClientOperationError,
+  tryClientPromise,
+} from "@/lib/atom-runtime"
 
 import { AdditionalField } from "./additional-field"
 import type { AdditionalFieldProps } from "./additional-field"
@@ -125,7 +129,12 @@ export const submitAuthForm = Effect.fn("submitAuthForm")(function* (
     Effect.catch((error) =>
       Effect.sync(() => {
         if (!form.state.errorMap.onServer) {
-          setAuthFormServerError(form, error.cause, serverErrorMessage)
+          const failure = error.cause
+          setAuthFormServerError(
+            form,
+            Schema.is(ClientOperationError)(failure) ? failure.cause : failure,
+            serverErrorMessage
+          )
         }
         return false
       })

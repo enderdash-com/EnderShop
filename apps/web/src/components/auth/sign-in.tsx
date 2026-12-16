@@ -63,7 +63,7 @@ export type SignInProps = {
 
 /**
  * Signs in with email and password. An unverified email calls
- * `onEmailNotVerified` instead of failing. Other failures reject with the
+ * `onEmailNotVerified` instead of failing. Other failures retain the
  * original Better Auth error, which the form shows. The sign-in finishes even
  * when the form unmounts.
  */
@@ -81,10 +81,6 @@ const signInEmailAtom = appRuntime
         Effect.catchIf(
           (error) => getAuthErrorCode(error.cause) === "EMAIL_NOT_VERIFIED",
           () => Effect.sync(onEmailNotVerified)
-        ),
-        // The form shows the original Better Auth error, so reject with it.
-        Effect.catchTag("ClientOperationError", (error) =>
-          Effect.die(error.cause)
         )
       )
   )

@@ -96,6 +96,7 @@ export const makeEnderdashGateway = Effect.fnUntraced(function* (
   fetcher: EnderdashFetch = fetch
 ) {
   const settings = yield* ShopSettings
+  const gatewayScope = yield* Effect.scope
   const target = Effect.gen(function* () {
     return {
       organizationId: yield* settings.require("ENDERDASH_ORGANIZATION_ID"),
@@ -190,11 +191,12 @@ export const makeEnderdashGateway = Effect.fnUntraced(function* (
                     )
                   )
               )
-              // Never detach a submitted command. Its outcome must settle first.
+              // Reads can finish acquiring after request cancellation. The gateway owns that
+              // fiber, while the request scope closes any late reader. Commands settle in place.
               const { result, reader, cancel } = yield* submitted
                 ? acquire
                 : acquire.pipe(
-                    Effect.forkScoped({ startImmediately: true }),
+                    Effect.forkIn(gatewayScope, { startImmediately: true }),
                     Effect.flatMap(Fiber.join)
                   )
               if (reader) {
