@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, onTestFinished, test } from "bun:test"
+import assert from "node:assert/strict"
 
 import { Cause, Context, Effect, Exit, Fiber, Layer, Ref, Scope } from "effect"
 import { TestClock, TestConsole } from "effect/testing"
@@ -190,4 +191,14 @@ export function effectDescribe<RS, E>(
     afterAll(() => toPromise(release))
     body(make(Effect.suspend(() => services)))
   })
+}
+
+// A completed fiber immediately notifies a new observer. Do not advance virtual time.
+export function assertPending<A, E>(fiber: Fiber.Fiber<A, E>) {
+  let completed = false
+  const detach = fiber.addObserver(() => {
+    completed = true
+  })
+  detach()
+  assert.equal(completed, false, "expected the fiber to still be pending")
 }

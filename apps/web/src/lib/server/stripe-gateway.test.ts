@@ -14,7 +14,7 @@ import {
 } from "effect"
 import { Stripe } from "stripe"
 
-import { effectTest, toPromise } from "@/tests/effect-test"
+import { assertPending, effectTest, toPromise } from "@/tests/effect-test"
 
 import { ShopSettings } from "./shop-services"
 import { makeStripeGateway } from "./stripe-gateway"
@@ -186,7 +186,7 @@ effectTest(
       yield* started.await
       const interruption = yield* fiber.pipe(Fiber.interrupt, Effect.forkChild)
       yield* Effect.yieldNow
-      assert.equal(fiber.pollUnsafe(), undefined)
+      assertPending(fiber)
       yield* Deferred.succeed(
         response,
         Response.json({ id: "cs_test", url: "https://checkout.example" })

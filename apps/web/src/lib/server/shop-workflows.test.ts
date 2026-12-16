@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { eq } from "drizzle-orm"
 import { Clock, Deferred, Effect, Exit, Fiber, FiberSet, Latch } from "effect"
 
-import { effectDescribe, toPromise } from "@/tests/effect-test"
+import { assertPending, effectDescribe, toPromise } from "@/tests/effect-test"
 
 import {
   ShopFixture,
@@ -288,7 +288,7 @@ effectDescribe("shop workflows", ShopWorker.layer, (it) => {
           Effect.forkChild
         )
         yield* Effect.yieldNow
-        assert.equal(fiber.pollUnsafe(), undefined)
+        assertPending(fiber)
         yield* Deferred.succeed(written, "written")
         yield* Fiber.join(interruption)
         const exit = yield* Fiber.await(fiber)

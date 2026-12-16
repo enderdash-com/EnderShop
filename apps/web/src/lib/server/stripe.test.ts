@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { eq } from "drizzle-orm"
 import { Cause, Effect, Exit, Fiber, Latch, Result, Schema } from "effect"
 
-import { effectDescribe } from "@/tests/effect-test"
+import { assertPending, effectDescribe } from "@/tests/effect-test"
 
 import { EnderdashError } from "./enderdash"
 import {
@@ -160,7 +160,7 @@ effectDescribe("Stripe webhooks", ShopWorker.layer, (it) => {
           Effect.forkChild
         )
         yield* Effect.yieldNow
-        assert.equal(fiber.pollUnsafe(), undefined)
+        assertPending(fiber)
         yield* release.open
         yield* Fiber.join(interruption)
         const exit = yield* Fiber.await(fiber)

@@ -14,7 +14,7 @@ import {
 } from "effect"
 import { TestClock } from "effect/testing"
 
-import { effectTest, toPromise } from "@/tests/effect-test"
+import { assertPending, effectTest, toPromise } from "@/tests/effect-test"
 
 import { EnderdashGateway, makeEnderdashGateway } from "./enderdash"
 import { runFulfillmentCommands } from "./fulfillment"
@@ -378,7 +378,7 @@ effectTest(
       yield* started.await
       const interruption = yield* fiber.pipe(Fiber.interrupt, Effect.forkChild)
       yield* cancelling.await
-      assert.equal(fiber.pollUnsafe(), undefined)
+      assertPending(fiber)
       yield* closed.open
       yield* Fiber.join(interruption)
     }),
@@ -533,7 +533,7 @@ for (const phase of ["headers", "body"]) {
         if (phase === "body") {
           yield* closing.await
           // The deadline ended the read, but the stream still owns the reader.
-          assert.equal(fiber.pollUnsafe(), undefined)
+          assertPending(fiber)
           yield* closed.open
         }
         const outcome = yield* Fiber.join(fiber)

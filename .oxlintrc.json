@@ -347,7 +347,7 @@
     "eslint/max-lines": "off",
     "eslint/max-lines-per-function": "off",
     "eslint/max-depth": "off",
-    "eslint/max-nested-callbacks": "off",
+    "eslint/max-nested-callbacks": "error",
     "eslint/max-classes-per-file": "off",
     "import/max-dependencies": "off",
     "eslint/no-inline-comments": "off",
@@ -435,6 +435,11 @@
     "typescript/prefer-for-of": "error",
     // toSorted needs the ES2023 lib, and the default Vite build target still
     // includes Firefox 114, which lacks it.
+    "eslint/no-redeclare": "error",
+    "unicorn/prefer-dom-node-append": "error",
+    "unicorn/no-array-reduce": "error",
+    "react/no-clone-element": "error",
+    "react/no-react-children": "error",
     "unicorn/no-array-sort": "error",
     "effecttsgo/any-unknown-in-error-context": "error",
     "effecttsgo/unsafe-effect-type-assertion": "error",
