@@ -2,7 +2,7 @@ import { expect } from "bun:test"
 import assert from "node:assert/strict"
 
 import { eq } from "drizzle-orm"
-import { Deferred, Effect, Exit, Fiber, Latch } from "effect"
+import { Clock, Deferred, Effect, Exit, Fiber, Latch } from "effect"
 
 import { effectDescribe, toPromise } from "@/tests/effect-test"
 
@@ -12,7 +12,7 @@ import {
   asUser,
   unavailableEnderdash,
 } from "./fixtures/shop-fixture"
-import { customerProfile } from "./schema"
+import { customerProfile, user as shopUser } from "./schema"
 import {
   ShopDatabase,
   databaseOperation,
@@ -57,6 +57,26 @@ const registeredProfile = Effect.gen(function* () {
 })
 
 effectDescribe("shop workflows", ShopWorker.layer, (it) => {
+  it(
+    "D1 assigns millisecond timestamps to new users",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* ShopFixture
+        const start = yield* Clock.currentTimeMillis
+        yield* fixture.addUser("timestamp")
+        const [row] = yield* Effect.promise(() =>
+          fixture.db.select().from(shopUser).where(eq(shopUser.id, "timestamp"))
+        )
+        const end = yield* Clock.currentTimeMillis
+        assert.ok(row)
+        for (const date of [row.createdAt, row.updatedAt]) {
+          expect(date.getTime()).toBeGreaterThanOrEqual(start - 1)
+          expect(date.getTime()).toBeLessThanOrEqual(end + 1)
+        }
+      }),
+    withFixture
+  )
+
   it(
     "anonymous and unauthenticated users cannot start checkout",
     () =>

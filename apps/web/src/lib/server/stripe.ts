@@ -1,4 +1,4 @@
-import { DateTime, Effect, Exit, Result, Schema } from "effect"
+import { DateTime, Effect, Exit, Option, Result, Schema } from "effect"
 import type Stripe from "stripe"
 
 import {
@@ -372,9 +372,12 @@ export const listCustomerPurchases = Effect.fn("Shop.listCustomerPurchases")(
       if (!productId) continue
       const product = getShopProduct(productId)
       if (!product) continue
-      const createdAt = DateTime.formatIso(
-        DateTime.makeUnsafe(session.created * 1000)
-      )
+      const timestamp = DateTime.make(session.created * 1000)
+      if (Option.isNone(timestamp))
+        return yield* ShopInputError.make({
+          message: "Invalid Stripe purchase timestamp.",
+        })
+      const createdAt = DateTime.formatIso(timestamp.value)
       records.push({
         id: session.id,
         productId,
@@ -397,9 +400,12 @@ export const listCustomerPurchases = Effect.fn("Shop.listCustomerPurchases")(
       if (!productId) continue
       const product = getShopProduct(productId)
       if (!product) continue
-      const createdAt = DateTime.formatIso(
-        DateTime.makeUnsafe(subscription.created * 1000)
-      )
+      const timestamp = DateTime.make(subscription.created * 1000)
+      if (Option.isNone(timestamp))
+        return yield* ShopInputError.make({
+          message: "Invalid Stripe purchase timestamp.",
+        })
+      const createdAt = DateTime.formatIso(timestamp.value)
       const item = subscription.items.data.at(0)
       const amount = item?.price.unit_amount ?? null
       const currency = item?.price.currency ?? null

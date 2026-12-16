@@ -6,10 +6,9 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
-import { DateTime } from "effect"
 
-// Drizzle calls column defaults synchronously, outside any Effect program.
-const currentDate = () => DateTime.toDateUtc(DateTime.nowUnsafe())
+// Evaluate the millisecond timestamp when D1 executes the write.
+const currentDate = () => sql`cast(unixepoch('subsec') * 1000 as integer)`
 
 export const user = sqliteTable(
   "user",

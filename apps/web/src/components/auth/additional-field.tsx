@@ -92,16 +92,15 @@ function withLocalTime(date: Date, time: string) {
   const [hours = "0", minutes = "0", seconds = "0"] = time.trim()
     ? time.split(":")
     : []
+  const local = DateTime.makeZoned(date, { timeZone: DateTime.zoneMakeLocal() })
+  if (Option.isNone(local)) return date
   return DateTime.toDateUtc(
-    DateTime.setParts(
-      DateTime.makeZonedUnsafe(date, { timeZone: DateTime.zoneMakeLocal() }),
-      {
-        hour: Number(hours),
-        minute: Number(minutes),
-        second: Number(seconds),
-        millisecond: 0,
-      }
-    )
+    DateTime.setParts(local.value, {
+      hour: Number(hours),
+      minute: Number(minutes),
+      second: Number(seconds),
+      millisecond: 0,
+    })
   )
 }
 

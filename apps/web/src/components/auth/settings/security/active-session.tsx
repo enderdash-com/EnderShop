@@ -1,4 +1,5 @@
 import { useAuth, useRevokeSession, useSession } from "@better-auth-ui/react"
+import { useAtomSuspense } from "@effect/atom-react"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -12,14 +13,15 @@ import {
 import { Spinner } from "@workspace/ui/components/spinner"
 import type { Session } from "better-auth"
 import Bowser from "bowser"
-import { DateTime } from "effect"
+import { Clock } from "effect"
 import { LogOut, Monitor, Smartphone, X } from "lucide-react"
 import { toast } from "sonner"
 
-function timeAgo(date: Date) {
-  const seconds = Math.floor(
-    (DateTime.toEpochMillis(DateTime.nowUnsafe()) - date.getTime()) / 1000
-  )
+import { appRuntime } from "@/lib/atom-runtime"
+
+const sessionClock = appRuntime.atom(Clock.currentTimeMillis)
+function timeAgo(date: Date, now: number) {
+  const seconds = Math.floor((now - date.getTime()) / 1000)
   const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
 
   const UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
@@ -55,6 +57,7 @@ export type ActiveSessionProps = {
  * @returns A JSX element containing the active session row
  */
 export function ActiveSession({ activeSession }: ActiveSessionProps) {
+  const { value: now } = useAtomSuspense(sessionClock)
   const { authClient, basePaths, localization, viewPaths, navigate } = useAuth()
   const { data: session } = useSession(authClient, { refetchOnMount: false })
 
@@ -89,7 +92,7 @@ export function ActiveSession({ activeSession }: ActiveSessionProps) {
           </Badge>
         ) : (
           <ItemDescription className="capitalize">
-            {timeAgo(activeSession.createdAt)}
+            {timeAgo(activeSession.createdAt, now)}
           </ItemDescription>
         )}
       </ItemContent>

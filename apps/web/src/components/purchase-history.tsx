@@ -1,5 +1,5 @@
 import { Badge } from "@workspace/ui/components/badge"
-import { DateTime } from "effect"
+import { DateTime, Option } from "effect"
 import { CheckCircle, Crown, Gem, Shield, Sparkles } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
@@ -7,7 +7,9 @@ import { getShopProduct } from "@/lib/shop/catalog"
 import type { PurchaseRecord } from "@/lib/shop/types"
 
 function formatDate(value: string) {
-  return DateTime.formatLocal(DateTime.makeUnsafe(value), {
+  const instant = DateTime.make(value)
+  if (Option.isNone(instant)) return "–"
+  return DateTime.formatLocal(instant.value, {
     locale: "en",
     dateStyle: "medium",
   })
