@@ -33,7 +33,7 @@ export const label = (name: string) => {
   }
 }
 
-import { Effect as Task, Deferred as Gate, Stream as Feed } from "effect"; export const operators = [Task.ignoreCause, Feed.orDie, Feed["ignore"], Feed.ignoreCause, Layer.orDie, Channel.die, Channel.orDie, Channel.ignore, Channel.ignoreCause, Promise.all, Promise["any"], other.all, Gate.die, Gate["dieSync"], Feed["die"], Task.die, Effect["dieSync"], Exit["die"], Cause.die, other.die, Effect.ignore, Effect.orDie, Effect.forkDetach, Result.getOrThrow, Option["getOrThrowWith"], Promise.race, Promise.allSettled, other.ignore]; export const options = [{ throwOnError: true }, { throwOnError: false }, { throw: true }, { "throw": true }, { ["throw"]: true as const }]
+import { Effect as Task, Deferred as Gate, Stream as Feed } from "effect"; import { HttpClientRequest as Req } from "effect/http"; export const operators = [Cause.makeDieReason, Sink.die, HttpBody.jsonUnsafe, Cookies.makeCookieUnsafe, Req["bodyJsonUnsafe"], HttpServerResponse.jsonUnsafe, other.jsonUnsafe, Task.ignoreCause, Feed.orDie, Feed["ignore"], Feed.ignoreCause, Layer.orDie, Channel.die, Channel.orDie, Channel.ignore, Channel.ignoreCause, Promise.all, Promise["any"], other.all, Gate.die, Gate["dieSync"], Feed["die"], Task.die, Effect["dieSync"], Exit["die"], Cause.die, other.die, Effect.ignore, Effect.orDie, Effect.forkDetach, Result.getOrThrow, Option["getOrThrowWith"], Promise.race, Promise.allSettled, other.ignore]; export const options = [{ throwOnError: true }, { throwOnError: false }, { throw: true }, { "throw": true }, { ["throw"]: true as const }]
 export const allowed = [{ throw: false }, { enabled: true }, { throw: dynamic }]
 export const next = (pending: Promise<string>) => pending.then(label)
 export const returned = () => Promise.resolve(1).then(String)
@@ -74,6 +74,7 @@ effectTest(
     Effect.gen(function* () {
       const codes = yield* lint(violations)
       expect(codes).toStrictEqual([
+        "effect-native(no-cause-make-die-reason)",
         "effect-native(no-channel-die)",
         "effect-native(no-channel-ignore)",
         "effect-native(no-channel-ignore-cause)",
@@ -100,6 +101,7 @@ effectTest(
         "effect-native(no-promise-chain)",
         "effect-native(no-promise-chain)",
         "effect-native(no-promise-race)",
+        "effect-native(no-sink-die)",
         "effect-native(no-stream-ignore)",
         "effect-native(no-stream-ignore-cause)",
         "effect-native(no-stream-or-die)",
@@ -109,6 +111,10 @@ effectTest(
         "effect-native(no-throw-option)",
         "effect-native(no-throw-option)",
         "effect-native(no-try)",
+        "effect-native(no-unsafe-body-json)",
+        "effect-native(no-unsafe-cookie-encoding)",
+        "effect-native(no-unsafe-request-json)",
+        "effect-native(no-unsafe-response-json)",
         "effect-native(require-disable-reason)",
       ])
     }),
