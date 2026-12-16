@@ -145,7 +145,9 @@ effectTest(
       let attempts = 0
       const gateway = yield* makeEnderdashGateway(() => {
         attempts++
-        return Promise.reject(new Error("lost connection"))
+        return toPromise(
+          Effect.fail(new DOMException("lost connection", "NetworkError"))
+        )
       })
       const outcome = yield* gateway.execute(command).pipe(Effect.result)
       assert.equal(attempts, 1)
