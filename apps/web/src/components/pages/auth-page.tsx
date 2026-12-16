@@ -6,7 +6,7 @@ import { SiteHeader } from "@/components/site-header"
 
 const routeApi = getRouteApi("/auth/$path")
 
-export function AuthPage() {
+export default function AuthPage() {
   const { path } = routeApi.useParams()
   return (
     <div className="flex min-h-svh flex-col bg-background">

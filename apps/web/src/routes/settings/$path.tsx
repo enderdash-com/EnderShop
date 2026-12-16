@@ -5,14 +5,15 @@ import { Struct } from "effect"
 import { SettingsPage } from "@/components/pages/settings-page"
 
 export const Route = createFileRoute("/settings/$path")({
-  beforeLoad({ params: { path } }) {
+  loader({ params: { path } }) {
     if (
       !Struct.keys(viewPaths.settings).some(
         (view) => viewPaths.settings[view] === path
       )
     ) {
-      notFound({ throw: true })
+      return notFound()
     }
+    return undefined
   },
   component: SettingsPage,
 })
