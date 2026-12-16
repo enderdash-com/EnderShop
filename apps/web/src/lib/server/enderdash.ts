@@ -170,7 +170,13 @@ export const makeEnderdashGateway = Effect.fnUntraced(function* (
                         Effect.tryPromise({
                           try: () => reader.cancel(),
                           catch: failure,
-                        }).pipe(Effect.ignore)
+                        }).pipe(
+                          Effect.catch(() =>
+                            Effect.logDebug(
+                              "Could not cancel the Enderdash response reader"
+                            )
+                          )
+                        )
                       )
                     : Effect.void
                   return { result, reader, cancel }
@@ -188,7 +194,7 @@ export const makeEnderdashGateway = Effect.fnUntraced(function* (
               const { result, reader, cancel } = yield* submitted
                 ? acquire
                 : acquire.pipe(
-                    Effect.forkDetach({ startImmediately: true }),
+                    Effect.forkScoped({ startImmediately: true }),
                     Effect.flatMap(Fiber.join)
                   )
               if (reader) {

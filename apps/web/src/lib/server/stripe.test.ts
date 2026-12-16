@@ -22,7 +22,11 @@ import {
 } from "./shop-services"
 import { getCustomerProfile } from "./store"
 import { handleStripeWebhook, processStripeEvent } from "./stripe"
-import { StripeGateway, makeStripeGateway } from "./stripe-gateway"
+import {
+  StripeOperationError,
+  StripeGateway,
+  makeStripeGateway,
+} from "./stripe-gateway"
 
 const withFixture = { layer: ShopFixture.layer }
 const marker = Effect.fn("marker")(function* (id: string) {
@@ -65,7 +69,12 @@ effectDescribe("Stripe webhooks", ShopWorker.layer, (it) => {
           Effect.gen(function* () {
             const profile = yield* getCustomerProfile("customer").pipe(
               Effect.provideService(ShopDatabase, fixture.database),
-              Effect.orDie
+              Effect.mapError((cause) =>
+                StripeOperationError.make({
+                  operation: "load subscription profile",
+                  cause,
+                })
+              )
             )
             assert.equal(profile.stripeCustomerId, "cus_test")
             return [subscription()]

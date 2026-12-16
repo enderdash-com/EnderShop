@@ -172,7 +172,9 @@ const authFormSubmitAtom = appRuntime
 export function makeAuthMutationAtom() {
   return appRuntime
     .fn(({ mutate }: { readonly mutate: () => Promise<unknown> }) =>
-      Effect.tryPromise(mutate).pipe(Effect.ignore)
+      Effect.tryPromise(mutate).pipe(
+        Effect.catch(() => Effect.logDebug("Auth mutation failed"))
+      )
     )
     .pipe(Atom.keepAlive)
 }

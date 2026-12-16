@@ -79,7 +79,7 @@ export class ShopWorker extends Context.Service<
             import.meta.url
           )
         )
-        .pipe(Effect.flatMap(fs.readFileString), Effect.orDie)
+        .pipe(Effect.flatMap(fs.readFileString))
       for (const statement of migration.split("--> statement-breakpoint")) {
         if (statement.trim())
           yield* Effect.promise(() => d1.prepare(statement).run())
@@ -207,7 +207,7 @@ export const stripeEvent = Effect.fn("stripeEvent")(function* (
     pending_webhooks: 1,
     request: null,
     api_version: "2026-03-25.dahlia",
-  }).pipe(Effect.orDie)
+  })
   const signature = yield* Effect.promise(() =>
     eventStripe.webhooks.generateTestHeaderStringAsync({
       payload,

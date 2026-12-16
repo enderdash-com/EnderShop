@@ -140,6 +140,9 @@
     }
   ],
   "rules": {
+    "unicorn/no-process-exit": "error",
+    "promise/no-multiple-resolved": "error",
+    "promise/no-nesting": "error",
     "unicorn/no-useless-switch-case": "error",
     "effect-native/require-disable-reason": "error",
     "effect-native/no-fallible-promise": "error",
@@ -345,7 +348,7 @@
     "eslint/no-warning-comments": "off",
     "eslint/no-negated-condition": "off",
     "unicorn/no-negated-condition": "off",
-    "eslint/require-await": "off",
+    "eslint/require-await": "error",
     "typescript/strict-boolean-expressions": "off",
     // Some functions take a required `T | undefined` parameter so callers
     // must pass the value on purpose, so explicit `undefined` arguments stay.
@@ -445,7 +448,7 @@
     "typescript/no-explicit-any": "error",
     "eslint/eqeqeq": ["error", "always", { "null": "ignore" }],
     "eslint/no-console": "error",
-    "eslint/no-await-in-loop": "off",
+    "eslint/no-await-in-loop": "error",
     "import/no-cycle": ["error", { "ignoreTypes": true }],
     "promise/catch-or-return": "error",
     "unicorn/prefer-node-protocol": "error",
