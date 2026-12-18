@@ -17,24 +17,24 @@
   },
   "devDependencies": {
     "@effect/platform-bun": "4.2.1",
-    "@effect/tsgo": "0.76.2",
+    "@effect/tsgo": "0.78.0",
     "@shadcn/lint": "0.2.5",
-    "@tanstack/eslint-plugin-query": "5.108.7",
+    "@tanstack/eslint-plugin-query": "5.108.9",
     "@tanstack/eslint-plugin-router": "1.163.0",
     "@types/bun": "^1.4.5",
     "effect": "4.2.1",
     "eslint-plugin-better-tailwindcss": "4.12.0",
     "eslint-plugin-drizzle": "0.2.3",
     "eslint-plugin-react-hooks": "7.1.1",
-    "knip": "6.55.0",
-    "lefthook": "2.3.2",
-    "oxfmt": "0.82.0",
+    "knip": "6.56.2",
+    "lefthook": "2.3.3",
+    "oxfmt": "0.83.0",
     "oxlint": "1.97.0",
     "tsrs": "7.1.0-rc.2",
     "turbo": "^2.8.17",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   },
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "engines": {
     "node": ">=20"
   },
