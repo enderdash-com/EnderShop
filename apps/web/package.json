@@ -45,17 +45,17 @@
     "vite-tsconfig-paths": "^6.0.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.3",
-    "@cloudflare/workers-types": "5.20261210.1",
+    "@cloudflare/vite-plugin": "2.2.0",
+    "@cloudflare/workers-types": "5.20261217.1",
     "@effect/platform-bun": "4.2.1",
     "@types/node": "^26.0.0",
     "@types/react": "^19.2.10",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.2.1",
-    "cf": "1.1.0",
+    "cf": "1.2.0",
     "drizzle-kit": "^0.31.10",
-    "miniflare": "5.20261208.1",
-    "typescript": "7.0.2",
+    "miniflare": "5.20261216.0",
+    "typescript": "7.1.2",
     "vite": "^8.0.0"
   }
 }
