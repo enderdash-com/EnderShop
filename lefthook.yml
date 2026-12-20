@@ -22,8 +22,20 @@ pre-commit:
     - name: ui lint exceptions
       glob: "{.oxlintrc.json,scripts/check-ui-lint-exceptions*.ts,**/*.{ts,tsx,css}}"
       run: bun run lint:ui-exceptions
+    - name: whitespace
+      run: git diff --cached --check
+    - name: secrets
+      run: bun scripts/check-staged-secrets.ts
 
 pre-push:
+  commands:
+    verify-push:
+      use_stdin: true
+      run: sh .lefthook/push.sh
+
+push-checks:
+  # The pre-push wrapper overrides this default with the actual updated paths.
+  files: git ls-files
   commands:
     types:
       glob: "*.{ts,tsx,json}"
