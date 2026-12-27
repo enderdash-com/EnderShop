@@ -22,7 +22,7 @@
     "@secretlint/core": "13.1.0",
     "@secretlint/secretlint-rule-preset-recommend": "13.1.0",
     "@shadcn/lint": "0.2.5",
-    "@tanstack/eslint-plugin-query": "5.108.11",
+    "@tanstack/eslint-plugin-query": "5.109.0",
     "@tanstack/eslint-plugin-router": "1.163.1",
     "@types/bun": "^1.4.5",
     "effect": "4.2.2",
