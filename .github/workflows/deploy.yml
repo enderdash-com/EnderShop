@@ -46,6 +46,9 @@ jobs:
       - name: Type-check
         run: bun run typecheck
 
+      - name: Test shop workflows and fulfillment
+        run: bun run test
+
       - name: Build
         env:
           CLOUDFLARE_PREVIEW_BUILD: ${{ github.event_name == 'pull_request' }}

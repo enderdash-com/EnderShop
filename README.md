@@ -12,6 +12,12 @@ It now uses:
 - Enderdash console execution for fulfillment
 - shadcn/ui on the Base UI primitive layer with Tailwind CSS v4 and RTL support
 
+## Check a change before deployment
+
+Run `bun run test` from the repository root. The web tests use local fixtures for checkout, Stripe webhook replay, account validation and Enderdash fulfillment. They require no live payments or game server. Pull requests and pushes run the same tests before building a preview or deploying to production.
+
+The included payment flow supports Stripe Checkout. A different provider needs its own checkout, webhook verification and fulfillment tests.
+
 ## Workspace
 
 - `apps/web`: the storefront, Worker config, auth routes, Stripe handlers, D1 access, and fulfillment code
