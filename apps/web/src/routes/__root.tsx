@@ -22,7 +22,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         {
           name: "description",
           content:
-            "Buy Minecraft ranks and perks. Permissions are granted automatically, usually within seconds.",
+            "Buy a Minecraft rank or upgrade your current one. Check payment and delivery after checkout.",
         },
       ],
       links: [

@@ -18,8 +18,8 @@ export function CheckoutCancelPage() {
             Checkout canceled
           </h1>
           <p className="text-sm/relaxed text-balance text-muted-foreground">
-            No worries, you weren&rsquo;t charged. Pick another rank whenever
-            you&rsquo;re ready.
+            You left checkout. If you already submitted a payment, check your
+            purchase history before trying again.
           </p>
         </div>
         <Button render={<Link to="/" />}>Back to shop</Button>

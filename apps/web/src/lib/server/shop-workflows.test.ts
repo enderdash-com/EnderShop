@@ -83,7 +83,7 @@ effectDescribe("shop workflows", ShopWorker.layer, (it) => {
       Effect.gen(function* () {
         for (const user of [null, { id: "customer", isAnonymous: true }]) {
           const failure = yield* beginShopCheckout(
-            "prime",
+            { productId: "prime", expectedUuid: "player-uuid" },
             new Request("https://shop.example")
           ).pipe(asUser(user), Effect.flip)
           expect(failure).toMatchObject({
@@ -132,12 +132,44 @@ effectDescribe("shop workflows", ShopWorker.layer, (it) => {
           return Effect.succeed({ url: "https://unexpected.example" })
         }
         const failure = yield* Effect.flip(
-          beginShopCheckout("prime", new Request("https://shop.example"))
+          beginShopCheckout(
+            { productId: "prime", expectedUuid: "player-uuid" },
+            new Request("https://shop.example")
+          )
         )
         expect(failure).toMatchObject({
           message: "Enderdash is unavailable. Try again shortly.",
         })
         assert.equal(checkouts, 0)
+      }),
+    withFixture
+  )
+
+  it(
+    "a player linked in another tab cannot silently replace the checkout recipient",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* ShopFixture
+        const viewed = yield* linkCustomer
+        assert.ok(viewed.minecraftUuid)
+        yield* updateCustomerProfile({
+          userId: "customer",
+          minecraftUsername: "OtherPlayer",
+          minecraftUuid: "other-uuid",
+        })
+        let checkouts = 0
+        fixture.stripe.checkout = () => {
+          checkouts++
+          return Effect.succeed({ url: "https://checkout.example/session" })
+        }
+        const failure = yield* Effect.flip(
+          beginShopCheckout(
+            { productId: "prime", expectedUuid: viewed.minecraftUuid },
+            new Request("https://shop.example")
+          )
+        )
+        assert.equal(checkouts, 0)
+        assert.equal(failure._tag, "ShopInputError")
       }),
     withFixture
   )
@@ -154,7 +186,7 @@ effectDescribe("shop workflows", ShopWorker.layer, (it) => {
           return Effect.succeed({ url: "https://checkout.example/session" })
         }
         const session = yield* beginShopCheckout(
-          "prime",
+          { productId: "prime", expectedUuid: "player-uuid" },
           new Request("https://shop.example")
         )
         assert.deepEqual(session, { url: "https://checkout.example/session" })
@@ -162,6 +194,7 @@ effectDescribe("shop workflows", ShopWorker.layer, (it) => {
         const [input] = inputs
         assert.ok(input)
         assert.equal(input.mode, "payment")
+        assert.equal(input.customer_creation, "always")
         assert.deepEqual(input.metadata, {
           minecraftUsername: "Player",
           minecraftUuid: "player-uuid",
@@ -371,7 +404,7 @@ effectDescribe("shop workflows", ShopWorker.layer, (it) => {
           })
         }
         yield* beginShopCheckout(
-          "prime_ultra",
+          { productId: "prime_ultra", expectedUuid: "player-uuid" },
           new Request("https://shop.example")
         )
         const [input] = inputs
@@ -380,6 +413,42 @@ effectDescribe("shop workflows", ShopWorker.layer, (it) => {
         assert.equal(input.customer, "cus_customer")
         assert.equal(input.customer_email, undefined)
         assert.deepEqual(input.subscription_data?.metadata, input.metadata)
+      }),
+    withFixture
+  )
+
+  it(
+    "first subscription lets Stripe create its customer in subscription mode",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* ShopFixture
+        yield* linkCustomer
+        fixture.enderdash.snapshot = () =>
+          Effect.succeed({
+            found: true,
+            user: {
+              uuid: "player-uuid",
+              primary_group: "prime",
+              groups: [{ name: "prime" }],
+            },
+          })
+        const inputs: Array<Parameters<typeof fixture.stripe.checkout>[0]> = []
+        fixture.stripe.checkout = (input) => {
+          inputs.push(input)
+          return Effect.succeed({
+            url: "https://checkout.example/subscription",
+          })
+        }
+        yield* beginShopCheckout(
+          { productId: "prime_ultra", expectedUuid: "player-uuid" },
+          new Request("https://shop.example")
+        )
+        const [input] = inputs
+        assert.ok(input)
+        assert.equal(input.mode, "subscription")
+        assert.equal(input.customer, undefined)
+        assert.equal(input.customer_creation, undefined)
+        assert.equal(input.customer_email, "customer@example.test")
       }),
     withFixture
   )

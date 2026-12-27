@@ -35,7 +35,12 @@ function iconFor(productId: string): LucideIcon {
 function statusVariant(
   status: string
 ): "default" | "secondary" | "outline" | "destructive" {
-  if (status === "active" || status === "paid" || status === "trialing")
+  if (
+    status === "active" ||
+    status === "paid" ||
+    status === "no_payment_required" ||
+    status === "trialing"
+  )
     return "default"
   if (status === "past_due") return "outline"
   if (
@@ -84,8 +89,8 @@ export function PurchaseHistory({
             </span>
 
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <div className="flex items-center gap-2">
-                <span className="truncate text-sm font-medium">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium">
                   {record.productName}
                 </span>
                 <Badge variant={statusVariant(record.status)}>

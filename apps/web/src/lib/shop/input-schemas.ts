@@ -11,5 +11,11 @@ export const saveProfileSchema = Schema.Struct({
 })
 
 export const startCheckoutSchema = Schema.Struct({
+  expectedUuid: Schema.String.check(Schema.isMinLength(1)),
   productId: Schema.String.check(Schema.isMinLength(1)),
 })
+
+export const checkoutSessionId = Schema.String.check(
+  Schema.isMaxLength(255),
+  Schema.isPattern(/^cs_[A-Za-z0-9_]+$/u)
+)

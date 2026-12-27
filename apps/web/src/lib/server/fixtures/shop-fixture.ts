@@ -220,12 +220,31 @@ export const stripeEvent = Effect.fn("stripeEvent")(function* (
     eventStripe.webhooks.constructEventAsync(payload, signature, "whsec_test")
   )
 })
-export function checkoutEvent(id?: string) {
+export function checkoutEvent(
+  id?: string,
+  {
+    type = "checkout.session.completed",
+    payment = "paid",
+    status = "complete",
+    reference = "customer",
+  }: {
+    type?:
+      | "checkout.session.completed"
+      | "checkout.session.async_payment_succeeded"
+      | "checkout.session.async_payment_failed"
+    payment?: Stripe.Checkout.Session["payment_status"]
+    status?: Stripe.Checkout.Session["status"]
+    reference?: string
+  } = {}
+) {
   return stripeEvent(
-    "checkout.session.completed",
+    type,
     {
       id: "cs_test",
       customer: "cus_test",
+      status,
+      client_reference_id: reference,
+      payment_status: payment,
       metadata: {
         productId: "elite",
         userId: "customer",

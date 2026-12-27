@@ -3,6 +3,7 @@ import { getRequest } from "@tanstack/react-start/server"
 import { Effect, Schema } from "effect"
 
 import {
+  checkoutSessionId,
   saveProfileSchema,
   startCheckoutSchema,
 } from "@/lib/shop/input-schemas"
@@ -14,6 +15,7 @@ import {
   ShopSession,
   ShopSessionError,
   beginShopCheckout,
+  loadCheckoutStatus,
   loadShopState,
   openShopBillingPortal,
   saveShopProfile,
@@ -54,8 +56,13 @@ export const saveProfile = createServerFn({ method: "POST" })
 export const startCheckout = createServerFn({ method: "POST" })
   .inputValidator(Schema.toStandardSchemaV1(startCheckoutSchema))
   .handler(({ data }) =>
-    runSessionEffect(beginShopCheckout(data.productId, getRequest()))
+    runSessionEffect(beginShopCheckout(data, getRequest()))
   )
 export const openBillingPortal = createServerFn({ method: "POST" }).handler(
   () => runSessionEffect(openShopBillingPortal(getRequest()))
 )
+
+// Keep the checkout identifier out of the server function URL and caches.
+export const getCheckoutStatus = createServerFn({ method: "POST" })
+  .inputValidator(Schema.toStandardSchemaV1(checkoutSessionId))
+  .handler(({ data }) => runSessionEffect(loadCheckoutStatus(data)))

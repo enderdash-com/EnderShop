@@ -1,6 +1,7 @@
 import { Context, Effect, Schema } from "effect"
 
 import { shopCatalog } from "@/lib/shop/catalog"
+import type { startCheckoutSchema } from "@/lib/shop/input-schemas"
 import type {
   CustomerProfile,
   PurchaseRecord,
@@ -17,6 +18,7 @@ import {
 } from "./shop-state"
 import {
   ensureCustomerProfile,
+  getCheckoutState,
   getCustomerProfile,
   updateCustomerProfile,
 } from "./store"
@@ -113,7 +115,7 @@ export const saveShopProfile = Effect.fn("Shop.saveShopProfile")(function* (
 })
 
 export const beginShopCheckout = Effect.fn("Shop.beginShopCheckout")(function* (
-  productId: string,
+  { productId, expectedUuid }: typeof startCheckoutSchema.Type,
   request: Request
 ) {
   const user = yield* requireUser(true)
@@ -121,6 +123,10 @@ export const beginShopCheckout = Effect.fn("Shop.beginShopCheckout")(function* (
   if (!profile.minecraftUsername || !profile.minecraftUuid)
     return yield* ShopInputError.make({
       message: "Link your Minecraft username before checkout.",
+    })
+  if (expectedUuid !== profile.minecraftUuid)
+    return yield* ShopInputError.make({
+      message: "Your linked player changed. Check the player before buying.",
     })
   const rankState = yield* getRankStateByUuid(profile.minecraftUuid)
   const product = yield* requireEligibleProduct(productId, rankState)
@@ -137,5 +143,12 @@ export const openShopBillingPortal = Effect.fn("Shop.openShopBillingPortal")(
   function* (request: Request) {
     const user = yield* requireUser(true)
     return yield* createBillingPortalSession({ request, userId: user.id })
+  }
+)
+
+export const loadCheckoutStatus = Effect.fn("Shop.loadCheckoutStatus")(
+  function* (sessionId: string) {
+    const user = yield* requireUser(true)
+    return yield* getCheckoutState(user.id, sessionId)
   }
 )

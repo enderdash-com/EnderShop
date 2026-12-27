@@ -10,6 +10,7 @@ import { EnderdashError } from "./enderdash"
 import {
   ShopFixture,
   ShopWorker,
+  asUser,
   checkoutEvent,
   stripeEvent,
 } from "./fixtures/shop-fixture"
@@ -20,10 +21,12 @@ import {
   ShopSettings,
   ShopStoreError,
 } from "./shop-services"
+import { loadCheckoutStatus } from "./shop-workflows"
 import { getCustomerProfile } from "./store"
 import {
   handleStripeWebhook,
   processStripeEvent,
+  listCustomerPurchases,
   webhookFailureFields,
 } from "./stripe"
 import {
@@ -110,6 +113,181 @@ effectDescribe("Stripe webhooks", ShopWorker.layer, (it) => {
   )
 
   it(
+    "a completed checkout with delayed payment waits before changing a rank or subscription",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* ShopFixture
+        const actions: Array<string> = []
+        fixture.stripe.subscriptions = () =>
+          Effect.sync(() => {
+            actions.push("subscriptions")
+            return []
+          })
+        fixture.enderdash.execute = (input) =>
+          Effect.sync(() => {
+            actions.push(input.command)
+            return command(input)
+          })
+        const pending = yield* checkoutEvent("evt_pending", {
+          payment: "unpaid",
+        })
+        const unconfirmed = yield* loadCheckoutStatus("cs_test")
+        assert.equal(unconfirmed, "unconfirmed")
+        yield* processStripeEvent(pending)
+        const paymentPending = yield* loadCheckoutStatus("cs_test")
+        assert.equal(paymentPending, "payment_pending")
+        assert.deepEqual(actions, [])
+        const profile = yield* getCustomerProfile("customer")
+        assert.equal(profile.stripeCustomerId, null)
+        const paid = yield* checkoutEvent("evt_paid", {
+          type: "checkout.session.async_payment_succeeded",
+        })
+        yield* processStripeEvent(paid)
+        const delivered = yield* loadCheckoutStatus("cs_test")
+        assert.equal(delivered, "delivered")
+        yield* processStripeEvent(pending)
+        yield* processStripeEvent(paid)
+        assert.deepEqual(actions, [
+          "subscriptions",
+          "lp user player-uuid parent set elite",
+        ])
+      }),
+    withFixture
+  )
+
+  it(
+    "distinct event IDs for the same checkout only grant a rank once",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* ShopFixture
+        const actions: Array<string> = []
+        fixture.enderdash.execute = (input) =>
+          Effect.sync(() => {
+            actions.push(input.command)
+            return command(input)
+          })
+        const events = yield* Effect.all(
+          [checkoutEvent("evt_first"), checkoutEvent("evt_second")],
+          { concurrency: 2 }
+        )
+        yield* Effect.forEach(events, processStripeEvent, { concurrency: 2 })
+        assert.deepEqual(actions, ["lp user player-uuid parent set elite"])
+      }),
+    withFixture
+  )
+
+  it(
+    "incomplete, expired and mismatched checkouts do not update a customer",
+    () =>
+      Effect.gen(function* () {
+        for (const invalid of [
+          { status: "expired" },
+          { status: "open" },
+          { reference: "somebody-else" },
+        ] as const) {
+          const event = yield* checkoutEvent(undefined, invalid)
+          yield* processStripeEvent(event)
+          const profile = yield* getCustomerProfile("customer")
+          assert.equal(profile.stripeCustomerId, null)
+        }
+      }),
+    withFixture
+  )
+
+  it(
+    "a failed payment stays failed when an older unpaid event arrives",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* ShopFixture
+        fixture.enderdash.execute = () =>
+          assert.fail("Unpaid checkout sent a command")
+        const failed = yield* checkoutEvent("evt_failed", {
+          type: "checkout.session.async_payment_failed",
+          payment: "unpaid",
+        })
+        const late = yield* checkoutEvent("evt_late", { payment: "unpaid" })
+        yield* processStripeEvent(failed)
+        yield* processStripeEvent(late)
+        const paymentFailed = yield* loadCheckoutStatus("cs_test")
+        assert.equal(paymentFailed, "payment_failed")
+        const otherAccount = yield* loadCheckoutStatus("cs_test").pipe(
+          asUser({ id: "other" })
+        )
+        assert.equal(otherAccount, "unconfirmed")
+        const denied = yield* loadCheckoutStatus("cs_test").pipe(
+          asUser(null),
+          Effect.flip
+        )
+        assert.equal(denied._tag, "ShopInputError")
+      }),
+    withFixture
+  )
+
+  it(
+    "a completed free checkout is delivered and late payment notices cannot undo it",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* ShopFixture
+        const actions: Array<string> = []
+        fixture.enderdash.execute = (input) =>
+          Effect.sync(() => {
+            actions.push(input.command)
+            return command(input)
+          })
+        const free = yield* checkoutEvent("evt_free", {
+          payment: "no_payment_required",
+        })
+        const late = yield* checkoutEvent("evt_old", {
+          type: "checkout.session.async_payment_failed",
+          payment: "unpaid",
+        })
+        yield* processStripeEvent(free)
+        yield* processStripeEvent(late)
+        const delivered = yield* loadCheckoutStatus("cs_test")
+        assert.equal(delivered, "delivered")
+        const otherCheckout = yield* loadCheckoutStatus("cs_different")
+        assert.equal(otherCheckout, "unconfirmed")
+        assert.deepEqual(actions, ["lp user player-uuid parent set elite"])
+      }),
+    withFixture
+  )
+
+  it(
+    "purchase history never describes an unpaid session as complete",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* ShopFixture
+        const session = {
+          id: "cs_test",
+          status: "complete",
+          customer: "cus_test",
+          payment_status: "unpaid",
+          amount_total: 550,
+          currency: "usd",
+          metadata: { productId: "elite" },
+          created: 1_712_300_000,
+        } as const
+        fixture.stripe.sessions = () =>
+          Effect.succeed([
+            session,
+            { ...session, id: "cs_open", status: "open" },
+            {
+              ...session,
+              id: "cs_paid",
+              payment_status: "paid",
+              created: 1_712_200_000,
+            },
+          ])
+        const purchases = yield* listCustomerPurchases("cus_test")
+        assert.deepEqual(
+          purchases.map((item) => item.status),
+          ["unpaid", "paid"]
+        )
+      }),
+    withFixture
+  )
+
+  it(
     "failed fulfillment releases its marker so Stripe can replay the event",
     () =>
       Effect.gen(function* () {
@@ -138,11 +316,53 @@ effectDescribe("Stripe webhooks", ShopWorker.layer, (it) => {
         })
         const released = yield* marker(event.id)
         assert.equal(released.length, 0)
+        const deliveryFailed = yield* loadCheckoutStatus("cs_test")
+        assert.equal(deliveryFailed, "delivery_failed")
         fixture.enderdash.execute = original
         const replayed = yield* processStripeEvent(event)
         assert.deepEqual(replayed, { received: true })
         const claimed = yield* marker(event.id)
         assert.equal(claimed.length, 1)
+        const delivered = yield* loadCheckoutStatus("cs_test")
+        assert.equal(delivered, "delivered")
+      }),
+    withFixture
+  )
+
+  it(
+    "a lost receipt write keeps the delivery claim across Stripe retries",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* ShopFixture
+        let sent = 0
+        fixture.enderdash.execute = (input) =>
+          Effect.sync(() => {
+            sent++
+            return command(input)
+          })
+        const event = yield* checkoutEvent()
+        const failed = yield* processStripeEvent(event).pipe(
+          Effect.provideService(ShopDatabase, {
+            run: (operation, execute) =>
+              sent > 0 && operation === "record-checkout-state"
+                ? Effect.fail(
+                    ShopStoreError.make({ operation, cause: "unavailable" })
+                  )
+                : fixture.database.run(operation, execute),
+          }),
+          Effect.result
+        )
+        assert.ok(Result.isFailure(failed))
+        assert.equal(failed.failure._tag, "WebhookProcessingError")
+        assert.equal(sent, 1)
+        const released = yield* marker(event.id)
+        assert.equal(released.length, 0)
+        yield* processStripeEvent(event)
+        const another = yield* checkoutEvent("evt_another")
+        yield* processStripeEvent(another)
+        assert.equal(sent, 1)
+        const status = yield* loadCheckoutStatus("cs_test")
+        assert.equal(status, "delivering")
       }),
     withFixture
   )
@@ -167,6 +387,8 @@ effectDescribe("Stripe webhooks", ShopWorker.layer, (it) => {
         const event = yield* checkoutEvent()
         const fiber = yield* Effect.forkChild(processStripeEvent(event))
         yield* started.await
+        const delivering = yield* loadCheckoutStatus("cs_test")
+        assert.equal(delivering, "delivering")
         const interruption = yield* fiber.pipe(
           Fiber.interrupt,
           Effect.forkChild

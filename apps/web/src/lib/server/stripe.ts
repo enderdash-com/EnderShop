@@ -14,6 +14,7 @@ import { ULTRA_TIER_GROUPS } from "@/lib/server/shop-state"
 import {
   forgetStripeEvent,
   getCustomerProfile,
+  recordCheckoutState,
   recordStripeEvent,
   setStripeCustomerId,
 } from "@/lib/server/store"
@@ -89,7 +90,9 @@ export const createCheckoutSession = Effect.fn("Shop.createCheckoutSession")(
       ...(profile.stripeCustomerId === null
         ? {}
         : { customer: profile.stripeCustomerId }),
-      ...(profile.stripeCustomerId ? {} : { customer_creation: "always" }),
+      ...(profile.stripeCustomerId || isSubscriptionProduct(input.product)
+        ? {}
+        : { customer_creation: "always" }),
       ...(profile.stripeCustomerId || !input.user.email
         ? {}
         : { customer_email: input.user.email }),
@@ -174,29 +177,80 @@ const cancelActiveUltraSubscriptions = Effect.fn(
 })
 
 const applyCheckoutSession = Effect.fn("Shop.applyCheckoutSession")(function* (
-  session: Stripe.Checkout.Session
+  session: Stripe.Checkout.Session,
+  paymentFailed: boolean
 ) {
   const productId = getMetadataString(session.metadata, "productId")
   const userId = getMetadataString(session.metadata, "userId")
   const uuid = getMetadataString(session.metadata, "minecraftUuid")
   const username = getMetadataString(session.metadata, "minecraftUsername")
 
-  if (!productId || !userId || !uuid || !username) {
+  if (
+    !productId ||
+    !userId ||
+    !uuid ||
+    !username ||
+    !session.id ||
+    session.status !== "complete" ||
+    session.client_reference_id !== userId
+  )
     return
-  }
 
   const product = getShopProduct(productId)
   if (!product) return
 
-  if (typeof session.customer === "string") {
-    yield* setStripeCustomerId({
-      stripeCustomerId: session.customer,
+  if (paymentFailed || session.payment_status === "unpaid") {
+    yield* recordCheckoutState(
       userId,
-    })
+      session.id,
+      paymentFailed ? "payment_failed" : "payment_pending"
+    )
+    return
   }
+  if (
+    session.payment_status !== "paid" &&
+    session.payment_status !== "no_payment_required"
+  )
+    return
 
+  const claimed = yield* recordCheckoutState(userId, session.id, "delivering")
+  if (!claimed) return
+
+  yield* deliverCheckout({
+    userId,
+    product,
+    uuid,
+    username,
+    customer: session.customer,
+  }).pipe(
+    Effect.onExit((outcome) =>
+      recordCheckoutState(
+        userId,
+        session.id,
+        Exit.isSuccess(outcome) ? "delivered" : "delivery_failed"
+      ).pipe(Effect.asVoid)
+    )
+  )
+})
+
+const deliverCheckout = Effect.fn("Shop.deliverCheckout")(function* ({
+  userId,
+  product,
+  uuid,
+  username,
+  customer,
+}: {
+  userId: string
+  product: ShopProduct
+  uuid: string
+  username: string
+  customer: Stripe.Checkout.Session["customer"]
+}) {
   const stripeCustomerId =
-    typeof session.customer === "string" ? session.customer : null
+    typeof customer === "string" ? customer : customer?.id
+  if (stripeCustomerId) {
+    yield* setStripeCustomerId({ stripeCustomerId, userId })
+  }
 
   if (
     (product.kind === "base_rank" || product.kind === "rank_upgrade") &&
@@ -301,8 +355,13 @@ export const processStripeEvent = Effect.fn("Shop.processStripeEvent")(
       Effect.gen(function* () {
         // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Stripe.Event has hundreds of types and this webhook handles only these.
         switch (event.type) {
-          case "checkout.session.completed": {
-            yield* applyCheckoutSession(event.data.object)
+          case "checkout.session.completed":
+          case "checkout.session.async_payment_succeeded":
+          case "checkout.session.async_payment_failed": {
+            yield* applyCheckoutSession(
+              event.data.object,
+              event.type === "checkout.session.async_payment_failed"
+            )
             break
           }
           case "customer.subscription.updated":
@@ -390,8 +449,7 @@ export const listCustomerPurchases = Effect.fn("Shop.listCustomerPurchases")(
     const records: Array<PurchaseRecord> = []
 
     for (const session of sessions) {
-      if (session.payment_status !== "paid" && session.status !== "complete")
-        continue
+      if (session.status !== "complete") continue
       const productId = getMetadataString(session.metadata, "productId")
       if (!productId) continue
       const product = getShopProduct(productId)
@@ -408,12 +466,7 @@ export const listCustomerPurchases = Effect.fn("Shop.listCustomerPurchases")(
         productName: product.name,
         productKind: product.kind,
         amountLabel: formatAmount(session.amount_total, session.currency),
-        status:
-          session.status === "complete"
-            ? session.payment_status === "paid"
-              ? "paid"
-              : "complete"
-            : (session.status ?? "unknown"),
+        status: session.payment_status,
         createdAt,
         minecraftUuid: getMetadataString(session.metadata, "minecraftUuid"),
       })

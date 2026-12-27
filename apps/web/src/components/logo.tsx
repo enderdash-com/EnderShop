@@ -41,10 +41,10 @@ interface LogoProps {
 
 export function Logo({ className, showSubtitle = false }: LogoProps) {
   return (
-    <div className={cn("flex items-center gap-3", className)}>
-      <LogoMark className="size-10" />
+    <div className={cn("flex items-center gap-2 sm:gap-3", className)}>
+      <LogoMark className="size-8 sm:size-10" />
       <div className="flex flex-col leading-none">
-        <span className="font-heading text-lg font-semibold tracking-wordmark uppercase">
+        <span className="font-heading text-base font-semibold tracking-widest uppercase sm:text-lg sm:tracking-wordmark">
           EnderShop
         </span>
         {showSubtitle ? (

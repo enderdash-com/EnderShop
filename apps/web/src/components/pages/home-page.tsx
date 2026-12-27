@@ -2,10 +2,16 @@ import { useSession } from "@better-auth-ui/react"
 import { useSignInAnonymous } from "@better-auth-ui/react/plugins/anonymous"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@workspace/ui/components/alert"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
-import { Field } from "@workspace/ui/components/field"
+import { Field, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
+import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 import { Check, Crown, Gem, Lock, Shield, Sparkles } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
@@ -62,27 +68,36 @@ export function App() {
   })
 
   useEffect(() => {
-    if (session.isPending || session.data?.user) return
+    if (session.isPending || session.error || session.data?.user) return
     ensureAnonymousSession()
-  }, [session.data?.user, session.isPending])
+  }, [session.data?.user, session.error, session.isPending])
 
   const shopStateQuery = useQuery({
     queryKey: ["shop-state", session.data?.user.id ?? null],
-    queryFn: () => getShopState(),
+    queryFn: ({ signal }) => getShopState({ signal }),
+    retry: false,
     enabled: Boolean(session.data?.user),
     staleTime: 15_000,
   })
 
   const shopState = shopStateQuery.data ?? null
 
-  const savedUsername = shopState?.profile.minecraftUsername
-  const [previousUsername, setPreviousUsername] = useState(savedUsername)
-  const [profileDraft, setProfileDraft] = useState(savedUsername ?? "")
-  if (savedUsername !== previousUsername) {
-    setPreviousUsername(savedUsername)
-    if (savedUsername) {
-      setProfileDraft(savedUsername)
-    }
+  const loadFailed =
+    Boolean(session.error) ||
+    (!user && anonymousSignIn.isError) ||
+    shopStateQuery.isError
+  const savedUsername = shopState?.profile.minecraftUsername ?? ""
+  const [draft, setDraft] = useState<{ account: string; name: string } | null>(
+    null
+  )
+  const profileDraft =
+    draft && draft.account === user?.id ? draft.name : savedUsername
+  const playerChanged = profileDraft.trim() !== savedUsername
+
+  function retryAccount() {
+    if (session.error) void session.refetch()
+    else if (!user) anonymousSignIn.mutate({})
+    else void shopStateQuery.refetch()
   }
 
   const saveProfileMutation = useMutation({
@@ -94,7 +109,8 @@ export function App() {
           ? `Linked to ${profile.minecraftUsername}`
           : "Profile saved."
       )
-      void shopStateQuery.refetch()
+      setDraft(null)
+      return shopStateQuery.refetch()
     },
     onError: (error) => {
       toast.error(
@@ -104,16 +120,16 @@ export function App() {
   })
 
   const checkoutMutation = useMutation({
-    mutationFn: (productId: string) => startCheckout({ data: { productId } }),
+    mutationFn: (data: { productId: string; expectedUuid: string }) =>
+      startCheckout({ data }),
     onSuccess: ({ url }) => {
       globalThis.location.assign(url)
     },
-    onError: (error) => {
+    onError: () => {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Checkout could not be started."
+        "Checkout couldn’t start. Check the linked player and rank before trying again."
       )
+      void shopStateQuery.refetch()
     },
   })
 
@@ -131,8 +147,19 @@ export function App() {
     },
   })
 
-  const usernameReady = Boolean(shopState?.profile.minecraftUuid)
-  const canCheckout = !isAnonymous && usernameReady
+  const playerUuid = shopState?.profile.minecraftUuid
+  const usernameReady = Boolean(playerUuid)
+  const busy =
+    saveProfileMutation.isPending ||
+    checkoutMutation.isPending ||
+    portalMutation.isPending
+  const canEdit = Boolean(user && shopState) && !loadFailed && !busy
+  const canCheckout =
+    canEdit &&
+    !isAnonymous &&
+    usernameReady &&
+    !playerChanged &&
+    !shopStateQuery.isFetching
   const currentTier = shopState?.rankState.currentTier ?? null
   const activeUltra = shopState?.rankState.activeUltra ?? null
   const eligibleIds = useMemo(
@@ -142,6 +169,7 @@ export function App() {
 
   function handleProfileSave(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!canEdit || !playerChanged) return
     const next = profileDraft.trim()
     if (!next) {
       toast.error("Enter a Minecraft username first.")
@@ -151,15 +179,8 @@ export function App() {
   }
 
   function handleBuy(productId: string) {
-    if (isAnonymous) {
-      toast.error("Create an account before purchasing.")
-      return
-    }
-    if (!usernameReady) {
-      toast.error("Link your Minecraft username first.")
-      return
-    }
-    checkoutMutation.mutate(productId)
+    if (!canCheckout || !playerUuid || !eligibleIds.has(productId)) return
+    checkoutMutation.mutate({ productId, expectedUuid: playerUuid })
   }
 
   return (
@@ -173,11 +194,11 @@ export function App() {
             Official server shop
           </span>
           <h1 className="max-w-3xl font-heading text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
-            Choose your rank. Stack a subscription.
+            Choose your Minecraft rank
           </h1>
           <p className="max-w-xl text-sm/relaxed text-balance text-muted-foreground sm:text-base/relaxed">
-            Pick a lifetime tier, then layer on an Ultra subscription for
-            monthly perks. Upgrades carry over your support history.
+            Buy a lifetime rank once. Add a monthly Ultra subscription if you
+            want extra perks.
           </p>
         </section>
 
@@ -185,7 +206,7 @@ export function App() {
           <section className="flex flex-col items-center justify-between gap-3 border border-border bg-muted/30 px-5 py-4 sm:flex-row">
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <Sparkles className="size-3.5" />
-              Create an account to keep your ranks across devices.
+              Sign in or create an account to buy a rank.
             </p>
             <div className="flex items-center gap-2">
               <Button
@@ -205,44 +226,76 @@ export function App() {
           </section>
         ) : null}
 
+        {loadFailed && (
+          <Alert variant="destructive">
+            <AlertTitle>We couldn’t load your account</AlertTitle>
+            <AlertDescription>
+              <p>Check your player, ranks and purchases before buying.</p>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={
+                  shopStateQuery.isFetching ||
+                  anonymousSignIn.isPending ||
+                  session.isPending
+                }
+                onClick={retryAccount}
+              >
+                Try again
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
         <section className="flex flex-col gap-3 border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-1">
             <span className="text-2xs font-semibold tracking-eyebrow text-muted-foreground uppercase">
               {usernameReady ? "Delivering to" : "Link your player"}
             </span>
-            <span className="font-heading text-base tracking-wide">
-              {usernameReady
-                ? shopState?.profile.minecraftUsername
-                : "Enter your Minecraft username"}
-            </span>
-            {usernameReady ? (
-              <span className="font-mono text-2xs tracking-wider text-muted-foreground">
-                UUID {shortUuid(shopState?.profile.minecraftUuid)}
+            {shopState ? (
+              <span className="font-heading text-base tracking-wide">
+                {savedUsername || "Enter your Minecraft username"}
               </span>
-            ) : null}
+            ) : loadFailed ? (
+              <span className="text-sm text-muted-foreground">
+                Player unavailable
+              </span>
+            ) : (
+              <Skeleton className="h-6 w-40" />
+            )}
+            {usernameReady && (
+              <span className="font-mono text-2xs tracking-wider text-muted-foreground">
+                UUID {shortUuid(playerUuid)}
+              </span>
+            )}
           </div>
 
           <form
             className="flex w-full items-center gap-2 sm:w-auto"
             onSubmit={handleProfileSave}
           >
-            <Field className="w-full sm:w-60">
+            <Field className="min-w-0 flex-1 sm:w-60">
+              <FieldLabel className="sr-only" htmlFor="minecraft-username">
+                Minecraft username
+              </FieldLabel>
               <Input
                 className="h-10 w-full min-w-0"
                 id="minecraft-username"
+                disabled={!canEdit}
                 onChange={(event) => {
-                  setProfileDraft(event.target.value)
+                  if (user)
+                    setDraft({ account: user.id, name: event.target.value })
                 }}
                 placeholder="SteveAdmin"
-                value={profileDraft}
+                value={
+                  saveProfileMutation.isPending
+                    ? saveProfileMutation.variables
+                    : profileDraft
+                }
               />
             </Field>
             <Button
-              disabled={
-                saveProfileMutation.isPending ||
-                profileDraft.trim() ===
-                  (shopState?.profile.minecraftUsername ?? "")
-              }
+              disabled={!canEdit || !playerChanged}
               type="submit"
               variant={usernameReady ? "outline" : "default"}
             >
@@ -261,17 +314,26 @@ export function App() {
               Ranks
             </h2>
             <p className="text-sm text-muted-foreground">
-              Lifetime rank, Ultra subscription, and one-click upgrades.
-              Upgrading cancels any active Ultra.
+              Upgrading your lifetime rank cancels your active Ultra
+              subscription.
             </p>
           </div>
 
+          {shopState && !loadFailed && (playerChanged || !usernameReady) && (
+            <output className="text-sm text-muted-foreground">
+              {usernameReady
+                ? "Update the linked player or restore the saved name before buying."
+                : "Link your Minecraft username above to enable checkout."}
+            </output>
+          )}
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {TIERS.map(({ tier, label, icon }) => (
               <TierColumn
                 activeUltra={activeUltra}
                 busyProductId={
-                  checkoutMutation.isPending ? checkoutMutation.variables : null
+                  checkoutMutation.isPending
+                    ? checkoutMutation.variables.productId
+                    : null
                 }
                 canCheckout={canCheckout}
                 catalog={shopCatalog}
@@ -289,11 +351,6 @@ export function App() {
               />
             ))}
           </div>
-          {!usernameReady ? (
-            <p className="text-center text-xs tracking-wider text-muted-foreground uppercase">
-              Link your Minecraft username above to enable checkout.
-            </p>
-          ) : null}
         </section>
 
         <section className="flex flex-col gap-4">
@@ -303,8 +360,8 @@ export function App() {
                 Your purchases
               </h2>
               <p className="text-sm text-muted-foreground">
-                Stripe-confirmed orders and active subscriptions on this
-                account.
+                Orders and subscriptions for this account, including pending
+                payments.
               </p>
             </div>
             {shopState?.purchases.length ? (
@@ -314,7 +371,18 @@ export function App() {
               </Badge>
             ) : null}
           </div>
-          <PurchaseHistory purchases={shopState?.purchases ?? []} />
+          {loadFailed ? (
+            <p className="text-sm text-muted-foreground">
+              Purchase history unavailable
+            </p>
+          ) : shopState ? (
+            <PurchaseHistory purchases={shopState.purchases} />
+          ) : (
+            <div>
+              <output className="sr-only">Loading your purchases</output>
+              <Skeleton className="h-20 w-full" />
+            </div>
+          )}
         </section>
       </main>
 
@@ -568,7 +636,7 @@ function UltraCard({
       {activeHere ? (
         <Button
           className="w-full"
-          disabled={portalPending}
+          disabled={disabled || portalPending}
           onClick={onManage}
           variant="outline"
         >

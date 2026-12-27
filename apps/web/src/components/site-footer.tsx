@@ -15,7 +15,7 @@ export function SiteFooter() {
                 year: "numeric",
                 timeZone: "UTC",
               }).format()}{" "}
-              EnderShop. All ranks delivered automatically.
+              EnderShop.
             </span>
           </div>
           <nav className="flex flex-wrap items-center gap-5 text-xs tracking-wider text-muted-foreground uppercase">

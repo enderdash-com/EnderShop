@@ -17,11 +17,11 @@ Use the Bun version in root `package.json`. Use the Node.js version required by 
 ```bash
 bun install --frozen-lockfile
 bun run --cwd apps/web cf-typegen
+bun run --cwd apps/web db:apply:local
 bun run dev
 ```
 
 Run the commands below from the repository root unless a command names another directory.
-On Windows, use `gradlew.bat` in place of `./gradlew` for Gradle commands.
 
 ## Repository layout
 
@@ -33,6 +33,7 @@ On Windows, use `gradlew.bat` in place of `./gradlew` for Gradle commands.
 ```bash
 bun run lint
 bun run typecheck
+bun run test
 bun run build
 ```
 
