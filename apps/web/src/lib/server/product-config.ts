@@ -38,17 +38,7 @@ function buildCommands(
   product: ShopProduct,
   priceEnvVar: string
 ): ServerProductConfig {
-  if (product.kind === "base_rank") {
-    return {
-      grantCommands: [
-        `lp user {{uuid}} parent set ${BASE_TIER_GROUPS[product.tier]}`,
-      ],
-      revokeCommands: [],
-      priceEnvVar,
-    }
-  }
-
-  if (product.kind === "rank_upgrade") {
+  if (!isSubscriptionProduct(product)) {
     return {
       grantCommands: [
         `lp user {{uuid}} parent set ${BASE_TIER_GROUPS[product.tier]}`,

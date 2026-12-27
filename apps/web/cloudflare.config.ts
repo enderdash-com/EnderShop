@@ -27,12 +27,21 @@ export default defineConfig({
       SHOP_COMPANY_NAME: bindings.text("EnderShop"),
       SHOP_COMPANY_STREET: bindings.text("Replace Street 1"),
       SHOP_COMPANY_VAT_ID: bindings.text("Replace VAT ID"),
-      STRIPE_PRICE_FOUNDER_LIFETIME: bindings.text("price_replace_founder"),
-      STRIPE_PRICE_LEGEND_LIFETIME: bindings.text("price_replace_legend"),
-      STRIPE_PRICE_NETWORK_PLUS_MONTHLY: bindings.text(
-        "price_replace_network_plus"
+      STRIPE_PRICE_PRIME: bindings.text("price_replace_prime"),
+      STRIPE_PRICE_ELITE: bindings.text("price_replace_elite"),
+      STRIPE_PRICE_APEX: bindings.text("price_replace_apex"),
+      STRIPE_PRICE_UPGRADE_PRIME_ELITE: bindings.text(
+        "price_replace_upgrade_prime_elite"
       ),
-      STRIPE_PRICE_SENTINEL_MONTHLY: bindings.text("price_replace_sentinel"),
+      STRIPE_PRICE_UPGRADE_PRIME_APEX: bindings.text(
+        "price_replace_upgrade_prime_apex"
+      ),
+      STRIPE_PRICE_UPGRADE_ELITE_APEX: bindings.text(
+        "price_replace_upgrade_elite_apex"
+      ),
+      STRIPE_PRICE_PRIME_ULTRA: bindings.text("price_replace_prime_ultra"),
+      STRIPE_PRICE_ELITE_ULTRA: bindings.text("price_replace_elite_ultra"),
+      STRIPE_PRICE_LEGEND: bindings.text("price_replace_legend"),
       STRIPE_SECRET_KEY: bindings.text("sk_test_replace_me"),
       STRIPE_WEBHOOK_SECRET: bindings.text("whsec_replace_me"),
       DB: bindings.d1({
