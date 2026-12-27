@@ -40,7 +40,13 @@ export const returned = () => Promise.resolve(1).then(String)
 export const computed = () => Promise.resolve(1)["catch"](String)
 `
 
-const clean = `export const recover = Effect.catch(handler)
+const clean = `import { Effect, Stream, Effect as Task, Stream as Feed } from "effect"
+import * as Flow from "effect/Stream"
+Task.catch(handler)
+Feed["catch"](handler)
+Flow.catch(handler)
+Stream.catch(handler)
+export const recover = Effect.catch(handler)
 `
 
 // Lints one file with the Effect config and returns the rule codes it reports.
@@ -190,6 +196,18 @@ effectTest(
   "the Effect config accepts code without them",
   () =>
     Effect.gen(function* () {
+      const shadowed =
+        yield* lint(`import { Effect, Stream as Feed } from "effect";
+function shadow(Effect) { return Effect.catch(handler); }
+function hidden(Feed) { return Feed["catch"](handler); }
+promise.then(handler);
+promise["finally"](cleanup);`)
+      expect(shadowed).toEqual([
+        "effect-native(no-promise-chain)",
+        "effect-native(no-promise-chain)",
+        "effect-native(no-promise-chain)",
+        "effect-native(no-promise-chain)",
+      ])
       const codes = yield* lint(clean)
       expect(codes).toStrictEqual([])
     }),
